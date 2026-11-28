@@ -15,7 +15,7 @@ Claude asks before it changes anything that cannot be undone.
 ## Getting started
 
 1. Install the plugin from Claude's directory, or in Claude Code with `/plugin install evy-workspace --marketplace banzai2k/evy-plugins`. Claude adds EVY's server at `https://my.evy.so/mcp`.
-2. The first time Claude uses EVY, it opens EVY's sign-in. Sign in, or create a free account, and allow Claude.
+2. The first time Claude uses EVY, it opens EVY's sign-in. Sign in with Google or your email and press Allow. If you are new, EVY makes your free account, and Claude sets up your space with you.
 3. Ask Claude about your work, for example "What's on my plate in EVY this week?"
 
 To disconnect, open EVY's Settings, then Connected apps, and remove Claude.
