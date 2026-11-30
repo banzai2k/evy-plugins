@@ -12,11 +12,16 @@
 # the task's activity, so a picture that never arrived is never silent (PIC1); EVY_PICTURES_TALLY=<file> writes each
 # file's outcome there instead (the catch-up script). Runs in the background and never holds up the turn. Reads JSON
 # with macOS's plutil, else jq or python3 (a Linux build box). EVY_SHIP_WAIT=1 sends in the foreground (the tests).
+# After EVY's ask tool it does the same for the picture files the question shows by their path (PIC2): a question with
+# three screenshots on this Mac drew a blank stage on every page until EVY had them.
 . "$(dirname "$0")/evy-lib.sh"
 
 EVY_INPUT="$(cat)"
 evy_json_ready || exit 0
 json() { evy_json_get "$1" "$2"; }
+# The tool this runs after: a question names its own pictures only, a report every file it lists.
+what=report
+case "$(evy_field tool_name)" in *__ask) what=question ;; esac
 uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 id="$(json tool_input.id "$EVY_INPUT")"
 if ! printf '%s' "$id" | grep -Eqx "$uuid"; then
@@ -68,17 +73,71 @@ outcome() {
 tell() {
   [ -n "$missed" ] || return 0
   local line payload
-  line="Files from this report that did not reach EVY, so their pages cannot show them: $missed."
+  line="Files from this $what that did not reach EVY, so their pages cannot show them: $missed."
   payload="{\"body\":$(evy_json "$line"),\"meta\":{\"activity\":true,\"uploads\":\"missed\"}}"
   call --max-time 10 -o /dev/null -H "Content-Type: application/json" --data-binary "$payload" \
     "$base/runner/api/tasks/$id/comments" 2>/dev/null
   return 0
 }
 
+# Sends file $1 (as its entry wrote it) to EVY's $2 for the task, if it is here and at most $3 bytes.
+upload() {
+  local path="$1" where="$2" max="$3" file size answer status error
+  file="$path"
+  case "$file" in "~/"*) file="$HOME/${file#\~/}" ;; esac
+  if ! [ -f "$file" ] || ! [ -r "$file" ]; then
+    outcome missing "$path" "no such file on $(machine)"
+    return 0
+  fi
+  size="$(wc -c < "$file" | tr -d ' ')"
+  if ! [ "$size" -le "$max" ] 2>/dev/null; then
+    outcome too_big "$path" "larger than the $(size_words "$max") EVY takes"
+    return 0
+  fi
+  answer="$(call --max-time 60 -w '\n%{http_code}' --form-string "path=$path" -F "file=@\"$file\"" \
+    "$base/runner/api/tasks/$id/$where" 2>/dev/null)"
+  status="${answer##*$'\n'}"
+  case "$status" in
+    2??) outcome sent "$path" "" ;;
+    000 | "") outcome failed "$path" "EVY could not be reached" ;;
+    *)
+      error="$(json error "${answer%$'\n'*}")" || error=""
+      outcome failed "$path" "EVY refused it${error:+: $error}"
+      ;;
+  esac
+  return 0
+}
+
+# The picture files the task's open question shows by their path, and those of each question asked with it (PIC2).
+send_mockups() {
+  local task="$1" sets n count i at path url
+  sets="question_details"
+  n="$(json task.question_details.more "$task")" || n=0
+  i=0
+  while [ "$i" -lt "${n:-0}" ] 2>/dev/null; do
+    sets="$sets question_details.more.$i.details"
+    i=$((i + 1))
+  done
+  for at in $sets; do
+    count="$(json "task.$at.mockups" "$task")" || continue
+    i=0
+    while [ "$i" -lt "${count:-0}" ] 2>/dev/null; do
+      path="$(json "task.$at.mockups.$i.path" "$task")" || path=""
+      url="$(json "task.$at.mockups.$i.url" "$task")" || url=""
+      i=$((i + 1))
+      [ -n "$path" ] && [ -z "$url" ] || continue
+      printf '%s' "$path" | grep -Eiq '\.(png|jpe?g|gif|webp|avif)$' || continue
+      upload "$path" mockups "$MAX_BYTES"
+    done
+  done
+}
+
 send() {
-  local task count i kind path type file size where max answer status error
+  local task count i kind path type where max
   task="$(call --max-time 10 "$base/runner/api/tasks/$id")" || return 0
-  count="$(json task.outputs "$task")" || return 0
+  send_mockups "$task"
+  [ "$what" = report ] || { tell; return 0; }
+  count="$(json task.outputs "$task")" || { tell; return 0; }
   i=0
   while [ "$i" -lt "${count:-0}" ] 2>/dev/null; do
     kind="$(json "task.outputs.$i.kind" "$task")"
@@ -117,28 +176,7 @@ send() {
         ;;
       *) continue ;;
     esac
-    file="$path"
-    case "$file" in "~/"*) file="$HOME/${file#\~/}" ;; esac
-    if ! [ -f "$file" ] || ! [ -r "$file" ]; then
-      outcome missing "$path" "no such file on $(machine)"
-      continue
-    fi
-    size="$(wc -c < "$file" | tr -d ' ')"
-    if ! [ "$size" -le "$max" ] 2>/dev/null; then
-      outcome too_big "$path" "larger than the $(size_words "$max") EVY takes"
-      continue
-    fi
-    answer="$(call --max-time 60 -w '\n%{http_code}' --form-string "path=$path" -F "file=@\"$file\"" \
-      "$base/runner/api/tasks/$id/$where" 2>/dev/null)"
-    status="${answer##*$'\n'}"
-    case "$status" in
-      2??) outcome sent "$path" "" ;;
-      000 | "") outcome failed "$path" "EVY could not be reached" ;;
-      *)
-        error="$(json error "${answer%$'\n'*}")" || error=""
-        outcome failed "$path" "EVY refused it${error:+: $error}"
-        ;;
-    esac
+    upload "$path" "$where" "$max"
   done
   tell
   return 0

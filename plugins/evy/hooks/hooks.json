@@ -47,7 +47,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*evy.*__report",
+        "matcher": "mcp__.*evy.*__(report|ask)$",
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/evy-pictures\"", "timeout": 10 }
         ]
