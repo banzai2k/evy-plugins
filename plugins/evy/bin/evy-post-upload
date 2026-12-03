@@ -1,0 +1,239 @@
+#!/bin/bash
+# Sends a post's local pictures, video or PDF to EVY (ST2): save_post and change_post answer with a one-time upload
+# address for each file the agent sends itself, and this checks the files against each channel's limits first (the
+# ones EVY checks when it books, Socials::Limits), then PUTs each file to its address with a progress line. Run it as
+# a plain command from Claude Code or Claude Desktop, where the files sit on this machine:
+#
+#   evy-post-upload check [--for linkedin,x,instagram] FILE...
+#   evy-post-upload send [--for linkedin,x,instagram] FILE UPLOAD_URL [FILE UPLOAD_URL]...
+#
+# `--for` names the channels the post goes to: a file over one of their limits stops the whole send, so nothing half
+# arrives. Without it every channel is checked and only EVY's own limits stop it. Exit 0 when all is well, 2 when a
+# file is refused before sending, 1 when EVY refused or could not be reached. Plain bash 3.2 and the tools every Mac
+# has; a video's length comes from ffprobe or, on a Mac, Spotlight, and is left unchecked without either.
+. "$(dirname "$0")/evy-lib.sh"
+
+MB=1048576
+# What EVY takes through an upload address, and in one post
+EVY_MAX_BYTES=$((100 * MB))
+EVY_MAX_FILES=10
+ALL_CHANNELS="linkedin x instagram"
+
+usage() {
+  echo "Usage: evy-post-upload check [--for linkedin,x,instagram] FILE..."
+  echo "       evy-post-upload send [--for linkedin,x,instagram] FILE UPLOAD_URL [FILE UPLOAD_URL]..."
+  exit 2
+}
+
+channel_name() {
+  case "$1" in linkedin) echo LinkedIn ;; x) echo X ;; instagram) echo Instagram ;; esac
+}
+picture_bytes() { case "$1" in x) echo $((5 * MB)) ;; *) echo $((8 * MB)) ;; esac; }
+picture_count() { case "$1" in linkedin) echo 20 ;; x) echo 4 ;; instagram) echo 10 ;; esac; }
+video_bytes() { case "$1" in linkedin) echo $((500 * MB)) ;; x) echo $((512 * MB)) ;; instagram) echo $((300 * MB)) ;; esac; }
+video_min() { case "$1" in x) echo 1 ;; *) echo 3 ;; esac; }
+video_max() { case "$1" in linkedin) echo 600 ;; x) echo 140 ;; instagram) echo 900 ;; esac; }
+
+# A file's kind by its extension, as EVY reads it: picture, video or pdf, else nothing
+kind_of() {
+  local ext
+  ext="$(printf '%s' "${1##*.}" | tr '[:upper:]' '[:lower:]')"
+  case "$ext" in
+    jpg | jpeg | png | gif | webp | heic | heif | avif | bmp | tif | tiff) echo picture ;;
+    mp4 | mov | m4v | webm | mkv | avi | mpg | mpeg | 3gp) echo video ;;
+    pdf) echo pdf ;;
+  esac
+}
+
+size_words() {
+  if [ "$1" -ge "$MB" ]; then
+    awk -v b="$1" -v mb="$MB" 'BEGIN { v = b / mb; if (v < 10) printf "%.1f MB", v; else printf "%d MB", v + 0.5 }'
+  else
+    printf '%s KB' $((($1 + 999) / 1000))
+  fi
+}
+
+length_words() {
+  local s="$1"
+  if [ "$s" -lt 120 ]; then
+    [ "$s" -eq 1 ] && printf '1 second' || printf '%s seconds' "$s"
+  elif [ $((s % 60)) -eq 0 ]; then
+    printf '%s minutes' $((s / 60))
+  else
+    printf '%s min %s s' $((s / 60)) $((s % 60))
+  fi
+}
+
+# A video's length in whole seconds, or nothing when this machine cannot tell
+video_seconds() {
+  local found=""
+  if command -v ffprobe >/dev/null 2>&1; then
+    found="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$1" 2>/dev/null | head -n 1)"
+  fi
+  if [ -z "$found" ] && command -v mdls >/dev/null 2>&1; then
+    found="$(mdls -raw -name kMDItemDurationSeconds "$1" 2>/dev/null)"
+    [ "$found" = "(null)" ] && found=""
+  fi
+  printf '%s' "$found" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || return 0
+  awk -v s="$found" 'BEGIN { printf "%d", s + 0.5 }'
+}
+
+# Parse the command
+[ $# -ge 1 ] || usage
+mode="$1"
+shift
+case "$mode" in check | send) ;; *) usage ;; esac
+channels=""
+if [ "${1:-}" = "--for" ]; then
+  [ $# -ge 2 ] || usage
+  channels="$(printf '%s' "$2" | tr ',' ' ' | tr '[:upper:]' '[:lower:]')"
+  shift 2
+  for c in $channels; do
+    [ -n "$(channel_name "$c")" ] || { echo "Unknown channel \"$c\": use linkedin, x or instagram."; exit 2; }
+  done
+fi
+files=()
+urls=()
+if [ "$mode" = send ]; then
+  [ $# -ge 2 ] && [ $(($# % 2)) -eq 0 ] || { echo "Give each file followed by its upload_url from save_post or change_post."; usage; }
+  while [ $# -gt 0 ]; do
+    files+=("$1")
+    urls+=("$2")
+    shift 2
+  done
+else
+  [ $# -ge 1 ] || usage
+  files=("$@")
+fi
+
+# Check every file first, so nothing goes up when one would be refused
+stops=0
+warn() { echo "  $1"; }
+stop() { echo "  NOT TAKEN: $1"; stops=$((stops + 1)); }
+checked=""
+[ -n "$channels" ] && checked="$channels" || checked="$ALL_CHANNELS"
+
+echo "Checking ${#files[@]} file(s) for $(for c in $checked; do printf '%s ' "$(channel_name "$c")"; done | sed 's/ $//; s/ /, /g'):"
+pictures=0
+others=0
+i=0
+while [ "$i" -lt "${#files[@]}" ]; do
+  file="${files[$i]}"
+  case "$file" in "~/"*) file="$HOME/${file#\~/}" ;; esac
+  files[$i]="$file"
+  name="${file##*/}"
+  if ! [ -f "$file" ] || ! [ -r "$file" ]; then
+    echo "- $name"
+    stop "$file is not a file this machine can read."
+    i=$((i + 1))
+    continue
+  fi
+  kind="$(kind_of "$name")"
+  size="$(wc -c < "$file" | tr -d ' ')"
+  seconds=""
+  [ "$kind" = video ] && seconds="$(video_seconds "$file")"
+  echo "- $name: ${kind:-unknown kind}, $(size_words "$size")${seconds:+, $(length_words "$seconds")}"
+  if [ -z "$kind" ]; then
+    stop "$name: EVY takes pictures, videos and PDFs for a post."
+    i=$((i + 1))
+    continue
+  fi
+  [ "$kind" = picture ] && pictures=$((pictures + 1)) || others=$((others + 1))
+  [ "$size" -gt 0 ] || stop "$name is empty."
+  [ "$size" -le "$EVY_MAX_BYTES" ] || stop "$name is $(size_words "$size"); EVY takes files up to $(size_words "$EVY_MAX_BYTES") from this machine. Make it smaller, or add it to the post in Socials."
+  [ "$kind" = picture ] && [ "$size" -gt $((20 * MB)) ] && stop "$name is $(size_words "$size"); a picture can be 20 MB at most."
+  for c in $checked; do
+    cname="$(channel_name "$c")"
+    problem=""
+    case "$kind" in
+      picture)
+        max="$(picture_bytes "$c")"
+        [ "$size" -le "$max" ] || problem="$name is $(size_words "$size"); $cname takes pictures up to $(size_words "$max")."
+        ;;
+      video)
+        max="$(video_bytes "$c")"
+        if [ "$size" -gt "$max" ]; then
+          problem="$name is $(size_words "$size"); $cname takes videos up to $(size_words "$max")."
+        elif [ -n "$seconds" ] && { [ "$seconds" -lt "$(video_min "$c")" ] || [ "$seconds" -gt "$(video_max "$c")" ]; }; then
+          problem="$name runs $(length_words "$seconds"); $cname takes $(length_words "$(video_min "$c")") to $(length_words "$(video_max "$c")")."
+        fi
+        ;;
+      pdf)
+        [ "$c" = linkedin ] || problem="$name: $cname takes no PDF; only LinkedIn shows a PDF carousel."
+        ;;
+    esac
+    [ -n "$problem" ] || continue
+    if [ -n "$channels" ]; then stop "$problem"; else warn "$problem"; fi
+  done
+  [ "$kind" = video ] && [ -z "$seconds" ] && warn "$name: its length was not checked here (no ffprobe or Spotlight); EVY checks it before booking."
+  i=$((i + 1))
+done
+total=$((pictures + others))
+[ "$total" -le "$EVY_MAX_FILES" ] || stop "A post takes $EVY_MAX_FILES files at most; these are $total."
+[ "$others" -gt 0 ] && [ "$total" -gt 1 ] && stop "A post takes one video or one PDF, without other files beside it. Make one post per video."
+for c in $checked; do
+  max="$(picture_count "$c")"
+  [ "$pictures" -le "$max" ] && continue
+  problem="$(channel_name "$c") takes $max pictures at most; these are $pictures."
+  if [ -n "$channels" ]; then stop "$problem"; else warn "$problem"; fi
+done
+
+if [ "$stops" -gt 0 ]; then
+  echo "Nothing was sent: $stops problem(s) above. Tell the person which file is too big and what the channel takes."
+  exit 2
+fi
+if [ "$mode" = check ]; then
+  echo "All fit."
+  exit 0
+fi
+
+# Send each file to its address with one PUT
+failed=0
+i=0
+count="${#files[@]}"
+answer_file="$(mktemp "${TMPDIR:-/tmp}/evy-post-upload.XXXXXX")"
+trap 'rm -f "$answer_file"' EXIT
+while [ "$i" -lt "$count" ]; do
+  file="${files[$i]}"
+  url="${urls[$i]}"
+  name="${file##*/}"
+  n=$((i + 1))
+  case "$url" in
+    https://*/post_media/* | http://localhost*/post_media/* | http://127.0.0.1*/post_media/*) ;;
+    *)
+      echo "Sending $n of $count: $name ... not sent: \"$url\" is no upload address from save_post or change_post."
+      failed=$((failed + 1))
+      i=$((i + 1))
+      continue
+      ;;
+  esac
+  size="$(wc -c < "$file" | tr -d ' ')"
+  echo "Sending $n of $count: $name, $(size_words "$size") ..."
+  started="$(date +%s)"
+  if [ -t 2 ]; then progress="--progress-bar"; else progress="-sS"; fi
+  status="$(curl $progress --max-time 1800 -T "$file" -o "$answer_file" -w '%{http_code}' "$url")" || status="${status:-000}"
+  took=$(($(date +%s) - started))
+  answer="$(cat "$answer_file" 2>/dev/null)"
+  case "$status" in
+    2??)
+      echo "  sent in ${took} s."
+      ;;
+    000 | "")
+      echo "  not sent: EVY could not be reached. Run the same command again for this file."
+      failed=$((failed + 1))
+      ;;
+    *)
+      error="$(evy_json_get error "$answer" 2>/dev/null)" || error=""
+      [ -n "$error" ] || error="$(printf '%s' "$answer" | sed -n 's/.*"error"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+      echo "  not sent: EVY answered $status${error:+: $error}"
+      failed=$((failed + 1))
+      ;;
+  esac
+  i=$((i + 1))
+done
+
+if [ "$failed" -gt 0 ]; then
+  echo "$failed of $count file(s) did not reach EVY. A refused file keeps its address for 6 hours; a used or expired one needs a new address from change_post."
+  exit 1
+fi
+echo "All $count file(s) reached EVY and sit on the post and in Assets › Social posts. Book it with book_posts only when the person says so."
