@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-# Refuses an edit in EVY's read-only copy of a space's notes (SYNC1): `00 Start here.md`, the numbered folders
-# from `02 Private notes` to `10 Tables`, and the `Knowledge` and `Private notes` folders of an older EVY
-# Desktop. Change a note's words with edit_note, write a new one with save_note, or finish the task with report. `01 Assets` is where runs save their
-# files (LF1), so it stays open. Only a space folder EVY made counts: one holding `00 Start here.md` or EVY's
-# snapshot list, or a Knowledge copy with its `.git` file. A file elsewhere named like a numbered folder, say a
+# Refuses a write into a space folder EVY made (TU1): its read-only copy of the space's notes (SYNC1, `00 Start here.md`
+# and the numbered folders), `01 Assets`, the topic folders and anything else in it, and the `Knowledge` and `Private
+# notes` folders of an older EVY Desktop. A run keeps its working files in its run folder, outside the space folder,
+# and names the ones to keep as outputs in its report: EVY files them (Markdown as a note, CSV as a table, any other
+# file into its numbered topic folder). Change a note's words with edit_note, write a new one with save_note. Only a
+# space folder EVY made counts: one holding `00 Start here.md` or EVY's snapshot list, or a Knowledge copy with its
+# `.git` file. A git repository inside a space folder stays open (code stays in its repo), and a space folder that is
+# itself a repository keeps only its numbered folders closed. A file elsewhere named like a numbered folder, say a
 # slide "01 The problem.html", is left alone, and so are EVY's own tools, which write nothing on this Mac.
 # Claude Code and Codex both run this before a tool call.
 #
@@ -22,8 +25,9 @@ import sys
 REASON = (
     "EVY's numbered folders are a read-only copy. To change a note's words, edit it in EVY with edit_note (find its id "
     "with knowledge_search); save a new note with save_note (it answers with the note's link for your reply), or "
-    "finish the task with report. Do not edit 00 Start here.md, 02 Private notes, 03 Plans "
-    "and the other numbered folders, or Knowledge or Private notes. Files you make go in 01 Assets."
+    "finish the task with report. The space folder is EVY's: write nothing in it, 01 Assets and the topic folders "
+    "included. Save working files in your run folder (a run's brief names it; a chat uses a folder outside the "
+    "space folder) and list the ones to keep as outputs in your report: EVY files them where they belong."
 )
 ASSETS = "01 Assets"
 START = "00 Start here.md"
@@ -78,13 +82,23 @@ def copy_folder(folder, name):
     return space_folder(folder) or os.path.exists(os.path.join(inside, ".git")) or os.path.exists(os.path.join(inside, SNAPSHOT))
 
 
-def guarded(folder, name):
-    """Whether `name`, directly inside `folder`, is part of EVY's read-only copy."""
+def repository(folder):
+    return os.path.exists(os.path.join(folder, ".git"))
+
+
+def guarded(folder, name, whole=False):
+    """Whether `name`, directly inside `folder`, is EVY's: anything in a space folder EVY made but a git repository,
+    an older Knowledge copy, or (`whole`, the path ends there) a space folder itself."""
     if not folder:
         return False
     if name in COPIES:
         return copy_folder(folder, name)
-    return bool(NUMBERED.match(name)) and name != ASSETS and space_folder(folder)
+    inside = os.path.join(folder, name)
+    if space_folder(folder):
+        if repository(folder):
+            return bool(NUMBERED.match(name)) or name == START
+        return not repository(inside)
+    return whole and space_folder(inside) and not repository(inside)
 
 
 def absolute(path, cwd):
@@ -101,7 +115,7 @@ def path_hits(text, cwd):
     if not path:
         return False
     parts = path.split("/")
-    return any(guarded("/".join(parts[:i]) or "/", part) for i, part in enumerate(parts) if i)
+    return any(guarded("/".join(parts[:i]) or "/", part, i == len(parts) - 1) for i, part in enumerate(parts) if i)
 
 
 def name_at(text, start):
