@@ -24,8 +24,8 @@ import sys
 
 REASON = (
     "EVY's numbered folders are a read-only copy. To change a note's words, edit it in EVY with edit_note (find its id "
-    "with knowledge_search); save a new note with save_note (it answers with the note's link for your reply), or "
-    "finish the task with report. The space folder is EVY's: write nothing in it, 01 Assets and the topic folders "
+    "with knowledge_search); give a deck, page or table note a new file with save_file_version; save a new note with "
+    "save_note (it answers with the note's link for your reply), or finish the task with report. The space folder is EVY's: write nothing in it, 01 Assets and the topic folders "
     "included. Save working files in your run folder (a run's brief names it; a chat uses a folder outside the "
     "space folder) and list the ones to keep as outputs in your report: EVY files them where they belong."
 )
