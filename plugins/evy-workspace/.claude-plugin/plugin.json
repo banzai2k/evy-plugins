@@ -9,7 +9,7 @@
   "license": "MIT",
   "keywords": ["evy", "workspace", "planning", "tasks", "notes", "knowledge"],
   "icon": "./.claude-plugin/icon.png",
-  "documentationUrl": "https://evy.so/support/",
+  "documentationUrl": "https://evy.so/developers/",
   "supportUrl": "https://evy.so/support/",
   "privacyPolicyUrl": "https://evy.so/privacy-policy/",
   "termsOfServiceUrl": "https://evy.so/terms-of-service/"
