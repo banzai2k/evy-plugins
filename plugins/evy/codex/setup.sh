@@ -81,4 +81,15 @@ if [ ! -f "$skill/SKILL.md" ] || [ -f "$skill/.evy-managed" ]; then
   mv "$skill/SKILL.md.evy-tmp" "$skill/SKILL.md"
   echo "Written by EVY. Delete this file to keep your own SKILL.md here." > "$skill/.evy-managed"
 fi
+# EVY's models skill with the script that checks a model with the model page's engine (FM6), the same way
+models="$(dirname "$config")/skills/evy-models"
+if [ ! -f "$models/SKILL.md" ] || [ -f "$models/.evy-managed" ]; then
+  mkdir -p "$models"
+  for file in SKILL.md evy_model.py; do
+    cp "$ROOT/skills/models/$file" "$models/$file.evy-tmp"
+    mv "$models/$file.evy-tmp" "$models/$file"
+  done
+  chmod +x "$models/evy_model.py"
+  echo "Written by EVY. Delete this file to keep your own SKILL.md here." > "$models/.evy-managed"
+fi
 echo "EVY added to $config and its skill to $skill. Open Codex and trust EVY's hooks in /hooks."
