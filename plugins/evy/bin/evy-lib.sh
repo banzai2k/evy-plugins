@@ -2,7 +2,12 @@
 # writes when it pairs this Mac (EVY_URL and COMPASS_AGENT_TOKENS, "name:token,..."). Plain bash 3.2 and the tools
 # every Mac has; no git, which on a Mac without Apple's developer tools would offer to install them.
 
+# EVY for Windows and a server keep that file in ~/.evy/runner (in Git Bash on a PC, ~ is the person's own folder):
+# it is read where the Mac's file is not there.
 EVY_ENV_FILE="${EVY_RUNNER_ENV:-$HOME/Library/Application Support/EVY/Runner/.env}"
+if [ -z "${EVY_RUNNER_ENV:-}" ] && [ ! -r "$EVY_ENV_FILE" ] && [ -r "$HOME/.evy/runner/.env" ]; then
+  EVY_ENV_FILE="$HOME/.evy/runner/.env"
+fi
 
 # The value of KEY in the env file, without surrounding quotes.
 evy_env_value() {

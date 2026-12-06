@@ -24,7 +24,7 @@ claude plugin marketplace add banzai2k/evy-plugins
 claude plugin install evy@evy
 ```
 
-The plugin reads this Mac's agent token from the file EVY Desktop writes when it pairs the Mac (`~/Library/Application Support/EVY/Runner/.env`); no token is stored in Claude Code's settings. Set your EVY address in `/config` if it differs from the default.
+The plugin reads this Mac's agent token from the file EVY Desktop writes when it pairs the Mac (`~/Library/Application Support/EVY/Runner/.env`; EVY for Windows and a server keep it in `~/.evy/runner/.env`); no token is stored in Claude Code's settings. Set your EVY address in `/config` if it differs from the default.
 
 ## Codex
 
