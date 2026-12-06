@@ -18,7 +18,9 @@
 # `2>/dev/null` on a grep refused one on 14 Nov 2026). Each `cd` moves the folder a relative path starts from. A
 # script that writes through its language's own calls (Python's open, Node's writeFile, a patch) is held to the
 # older rule: refused when it writes at all and names a path into EVY's folders. So is a command the guard cannot
-# read (an unclosed quote) or one that hands paths to xargs.
+# read (an unclosed quote) or one that hands paths to xargs. Under that rule too a path spelled out in full into
+# `02 Private notes/Agent memory/` stays open (VED18), resolved the same way; one the script builds from parts it
+# names only the folder of (os.path.join, a variable) is still refused.
 import json
 import os
 import re
@@ -75,6 +77,8 @@ DELIMITERS = " \t\n\"'`=(;&|<>:"
 SEGMENT = re.compile(r"(?:^|(?<=[/\s\"'`=(;&|<>:]))(\d{2} |Knowledge(?=[/\"'`]|$)|Private notes(?=[/\"'`]|$))")
 # How far back a command's path may start before such a segment.
 REACH = 400
+# Where a path a script spells out ends: a quote, a line end or a shell operator (a path may hold spaces).
+MENTION_END = re.compile(r"[^\"'`\n;|&<>]*")
 
 
 def space_folder(folder):
@@ -331,10 +335,21 @@ def command_hits(text, cwd, depth=0):
     return False
 
 
+def mentioned_memory(text, begin, start, cwd):
+    """Whether the path a script spells out, from `begin` through the segment at `start` to where the path ends (a
+    quote, a line end or a shell operator), lies in Agent memory (VED18). Resolved like any other path, so
+    `Agent memory/../x.md`, a symlink out of it and the folder itself stay refused."""
+    tail = MENTION_END.match(text, start).group(0).rstrip()
+    path = absolute(text[begin:start] + tail, cwd)
+    return bool(path) and agent_memory(path)
+
+
 def mentions_hit(text, cwd):
-    """The older rule: a command that writes at all and names a path into EVY's folders."""
+    """The older rule: a command that writes at all and names a path into EVY's folders. A path spelled out into
+    Agent memory is the one exception (VED18), as for parsed writes."""
     text = text.replace("\\ ", " ")
-    if not WRITES.search(text):
+    # SCRIPT_WRITES too: a script that only deletes or moves (shutil.rmtree, os.remove) once passed (VED18).
+    if not (WRITES.search(text) or SCRIPT_WRITES.search(text)):
         return False
     for match in SEGMENT.finditer(text):
         start = match.start(1)
@@ -343,7 +358,8 @@ def mentions_hit(text, cwd):
             # A path from the working folder: only a path into the folder, or the Start here file itself, so a
             # text that just names a numbered folder is left alone.
             into = text[start + len(name):start + len(name) + 1] == "/" or name.startswith(START)
-            if into and guarded(cwd, START if name.startswith(START) else name):
+            if into and guarded(cwd, START if name.startswith(START) else name) \
+                    and not mentioned_memory(text, start, start, cwd):
                 return True
             continue
         # The folder the segment sits in: try every place a path could start before it, on the same line.
@@ -353,7 +369,8 @@ def mentions_hit(text, cwd):
             if begin and text[begin - 1] not in DELIMITERS:
                 continue
             folder = absolute(text[begin:start - 1] or "/", cwd)
-            if guarded(folder, START if name.startswith(START) else name):
+            if guarded(folder, START if name.startswith(START) else name) \
+                    and not mentioned_memory(text, begin, start, cwd):
                 return True
     return False
 
