@@ -16,7 +16,8 @@
 # rm, mv, mkdir, touch, tee and the like change, the target of cp, ln or rsync, a file sed -i edits, the folder a
 # git checkout or reset rewrites. Reading EVY's folders is fine, in a command that also writes elsewhere too (a
 # `2>/dev/null` on a grep refused one on 14 Nov 2026). Each `cd` moves the folder a relative path starts from. A
-# script that writes through its language's own calls (Python's open, Node's writeFile, a patch) is held to the
+# patch (apply_patch) is refused only for the files its headers name, so its lines of content may cite EVY's folders
+# (VED20). A script that writes through its language's own calls (Python's open, Node's writeFile) is held to the
 # older rule: refused when it writes at all and names a path into EVY's folders. So is a command the guard cannot
 # read (an unclosed quote) or one that hands paths to xargs. Under that rule too a path spelled out in full into
 # `02 Private notes/Agent memory/` stays open (VED18), resolved the same way; one the script builds from parts it
@@ -79,6 +80,9 @@ SEGMENT = re.compile(r"(?:^|(?<=[/\s\"'`=(;&|<>:]))(\d{2} |Knowledge(?=[/\"'`]|$
 REACH = 400
 # Where a path a script spells out ends: a quote, a line end or a shell operator (a path may hold spaces).
 MENTION_END = re.compile(r"[^\"'`\n;|&<>]*")
+# An apply_patch body (Codex), from its Begin to its End line, and the file headers that name what it writes (VED20).
+PATCH = re.compile(r"^\*\*\* Begin Patch[ \t]*$.*?(?:^\*\*\* End Patch[ \t]*$|\Z)", re.M | re.S)
+PATCH_FILE = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$", re.M)
 
 
 def space_folder(folder):
@@ -293,7 +297,47 @@ def targets(verb, args, cwd):
     return []
 
 
+def patch_folders(rest, cwd):
+    """The folders a relative patch header may start from: the working folder and every folder a `cd` around the
+    patch moves to (`cd x && apply_patch <<EOF`)."""
+    folders = [cwd]
+    try:
+        commands = words(rest)
+    except Unreadable:
+        return folders
+    for command in commands:
+        args = [item[1] for item in command if item[0] == "word"]
+        if args and os.path.basename(args[0]) in ("cd", "pushd"):
+            folder = absolute((options_off(args[1:]) or ["~"])[0], folders[-1])
+            if folder:
+                folders.append(folder)
+    return folders
+
+
+def patch_hits(text, cwd, depth):
+    """An apply_patch writes only the files its headers name (Add, Update, Delete File and Move to), so only those
+    are checked, like any other path (VED20): its lines of content may cite a path into EVY's folders, as a memory
+    naming a report does, and write nothing there. A command around the patch (a heredoc) is checked as usual.
+    None when the text holds no patch."""
+    spans = PATCH.findall(text)
+    if spans:
+        rest = PATCH.sub("\n", text)
+    elif text.lstrip().startswith("*** ") and PATCH_FILE.search(text):
+        spans, rest = [text], ""
+    else:
+        return None
+    folders = patch_folders(rest, cwd) if rest.strip() else [cwd]
+    for span in spans:
+        for path in PATCH_FILE.findall(span):
+            if any(path_hits(path, folder) for folder in folders):
+                return True
+    return bool(rest.strip()) and command_hits(rest, cwd, depth)
+
+
 def command_hits(text, cwd, depth=0):
+    patched = patch_hits(text, cwd, depth)
+    if patched is not None:
+        return patched
     if SCRIPT_WRITES.search(text):
         return mentions_hit(text, cwd)
     try:
