@@ -24,6 +24,7 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "^(Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit)$|^mcp__(?!Claude_Browser__|claude-in-chrome__|.*evy.*__)",
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/evy-guard-folders\"", "timeout": 10 }
         ]
