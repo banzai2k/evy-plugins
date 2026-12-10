@@ -21,15 +21,18 @@ You work only through EVY's findable tools, passing the space as `project_id`:
 | `findable_save_company` | The company note, with the site, the buyers and the competitors |
 | `findable_save_questions` | Buyer questions with their evidence; EVY adds demand and ranks them |
 | `findable_save_draft` | A draft for one ranked move (`move`), or a rewrite (`move_id`) |
+| `findable_save_frame` | The site frame: one page in the look of the company's site that every page draft shows in |
 
 There is no state folder and no script: what you save is the state. Read
-`findable_read` part `rules` first in every run.
+`findable_read` part `rules` first in every run (part `frame` for the site frame).
 
 ## What EVY asks for
 
 EVY gives you a task for each, named in its title. Do that one, then report it.
 
-- **Findable: write the company note** (setup): see below.
+- **Findable: write the company note** (setup): see below, then build the
+  site frame.
+- **Findable: take the site's look**: build the site frame again (below).
 - **Findable: gather the buyer questions**: [references/questions.md](references/questions.md).
 - **Findable: draft the next moves**: take the moves from the top of part
   `moves`, one draft each, until its `room` is used or no move is left
@@ -60,6 +63,25 @@ it with and its site. Save it with `findable_save_company` under the headings
 What the notes do not say stays under its heading as missing and goes under
 `## Still open` as a short question the person could answer by voice in a
 minute. Lines the person wrote in the note themselves stay as they are.
+
+## The site frame
+
+EVY shows every page draft the way it will look on the company's site, so the
+person judges the page in place. Read part `frame` (the site, the folder its
+pages live in, the frame kept so far), open one existing page of the kind
+Findable writes (a guide or blog post, else the home page) and save one
+self-contained HTML page in its look with `findable_save_frame`:
+
+- Keep the site's header, type, colours and footer; put every style inside the
+  file (copy the rules the page uses, not the whole stylesheet).
+- No scripts, forms or embeds: EVY takes them out anyway. Pictures stay links
+  to the site's own files, never embedded data.
+- Put `{{title}}` where a page's title goes (and in `<title>`), `{{byline}}`
+  once where its author and date go, and `{{body}}` once in place of the page's
+  own text. EVY fills them with the draft's title, the person's name and date,
+  and its Markdown as HTML.
+- Pass the page you built it from as `from`. At most 400 KB; saving again
+  replaces the frame.
 
 ## The person's question
 
