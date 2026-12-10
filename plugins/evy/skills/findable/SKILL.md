@@ -1,0 +1,120 @@
+---
+name: findable
+description: Findable's writing for a space in EVY (the company note, the buyer questions, the week's draft and its rewrites), so the company gets named when buyers ask ChatGPT, Claude, Gemini, Perplexity and Google. Use when an EVY task titled "Findable: ..." asks for it, or when asked for SEO, AEO or GEO, "get us mentioned by ChatGPT" or "what should we publish next" in a space where Findable is on.
+---
+
+# Findable
+
+Classic programmatic SEO multiplies a template by a public dataset. Findable
+multiplies **real buyer questions** by **knowledge only this company has**, and
+treats pages on the company's own site as one move among several, because most
+AI citations come from places the company does not own.
+
+You do the writing on the person's own plan; EVY keeps everything else. EVY
+asks the AIs every Monday, keeps the records and the notes in the space's
+Findable folder, adds search volume from its own data and ranks every move.
+You work only through EVY's findable tools, passing the space as `project_id`:
+
+| Tool | What it does |
+|---|---|
+| `findable_read` | One part of what Findable holds: `rules`, `company`, `questions`, `answers`, `moves`, `rewrites` |
+| `findable_save_company` | The company note, with the site, the buyers and the competitors |
+| `findable_save_questions` | Buyer questions with their evidence; EVY adds demand and ranks them |
+| `findable_save_draft` | A draft for one ranked move (`move`), or a rewrite (`move_id`) |
+
+There is no state folder and no script: what you save is the state. Read
+`findable_read` part `rules` first in every run.
+
+## What EVY asks for
+
+EVY gives you a task for each, named in its title. Do that one, then report it.
+
+- **Findable: write the company note** (setup): see below.
+- **Findable: gather the buyer questions**: [references/questions.md](references/questions.md).
+- **Findable: draft this week's move**: take the first move from part `moves`
+  ([references/moves.md](references/moves.md)); a page follows
+  [references/page-rules.md](references/page-rules.md).
+- **Findable: write the draft again**: part `rewrites` lists each draft the
+  person answered or asked to change, with their words. Save each with its
+  `move_id`.
+
+The weekly check of the AIs stays on EVY's servers: never ask the AIs yourself
+to measure, and never write probe results anywhere.
+
+## The company note
+
+Read part `company` (the note so far and the space's Context pages with their
+dates) and search the space's notes (`knowledge_search`, `knowledge_page`) for
+what the company sells, who buys it, what only it knows from its own work
+(numbers from its own customers, lessons, strong opinions), who buyers compare
+it with and its site. Save it with `findable_save_company` under the headings
+`## What it sells`, `## Who buys it`, `## What only it knows`, `## Competitors`,
+`## Site` and `## Still open`. Each line ends with its source and date:
+
+```
+- Booking and reminder software for dog groomers · Product, 20 Oct 2026
+- **Gingr:** gingr.com · Product, 20 Oct 2026
+```
+
+What the notes do not say stays under its heading as missing and goes under
+`## Still open` as a short question the person could answer by voice in a
+minute. Lines the person wrote in the note themselves stay as they are.
+
+## The person's question
+
+A page that needs the person's own view asks one question first, in open words:
+
+> A buyer asks [the question as a clause]. What do you tell them?
+
+It never assumes an event, a number or an experience ("When did a no-show last
+cost you a day?" is wrong). Save only the question (`founder_question`), the
+quotes the notes hold on the topic in `facts` (each with its note and date) and
+in `why` why this page. EVY shows it to the person, takes their answer by voice
+or typed, and gives you a rewrite: then write the page around their answer.
+When the notes already hold the person's own answer in their words, write the
+page at once.
+
+## Hard rules
+
+1. **Questions come from evidence**: calls, notes, support, forums, search data.
+   Never invent a topic list.
+2. **Every page carries something only this company knows.** A page that any
+   model could have written from public sources does not ship.
+3. **Claim only what is live.** Product facts come from the company note and
+   the space's notes, never from memory. Pages about unreleased features wait.
+4. **Every fact carries its source and date.** What the notes leave open is
+   written `[Still open: what is missing]` and listed in `gaps`, never guessed;
+   a draft holding one cannot be approved.
+5. **Honest trade-offs.** Every comparison names at least one case where the
+   other tool is the better pick. Pages that only praise get cited less.
+6. **One draft a week.** EVY refuses a second while this week's waits, and any
+   move that is not among the ranked ones.
+7. **Findable drafts, the person sends.** Posts, emails and forum replies go to
+   the person to send. Never post, send, comment, submit or publish for them.
+8. **No keyword stuffing, no doorway pages, no near-duplicates.** Two questions
+   with the same answer share one page.
+9. Follow the person's Writing style (`get_context` names it under Brand): plain
+   words, no em dashes.
+
+## Scoring
+
+EVY ranks every move on one scale:
+
+`score = evidence + demand + fit + winnable + only_we_know - effort`
+
+| Part | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| evidence | guessed | seen once | several sources | heard from own buyers |
+| demand | none visible | under 100 searches a month | 100 to 1,000 | over 1,000, or high cost per click |
+| fit | off to the side | touches the product | a job the product does | the main promise |
+| winnable | giants own it | strong pages exist | thin or dated pages | nobody answers it well |
+| effort (subtract) | under an hour | half a day | more than a day | |
+
+EVY counts evidence, demand and what only the company knows itself. You give
+fit, winnable and effort for each question you save. A missing search volume
+means no data, which is different from zero.
+
+## Background
+
+Why the loop looks like this (Gamma's AEO playbook, the Ahrefs mention study):
+[references/background.md](references/background.md).

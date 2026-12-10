@@ -92,4 +92,14 @@ if [ ! -f "$models/SKILL.md" ] || [ -f "$models/.evy-managed" ]; then
   chmod +x "$models/evy_model.py"
   echo "Written by EVY. Delete this file to keep your own SKILL.md here." > "$models/.evy-managed"
 fi
+# EVY's findable skill with its references (FD2): Findable's writing on the person's own plan
+findable="$(dirname "$config")/skills/evy-findable"
+if [ ! -f "$findable/SKILL.md" ] || [ -f "$findable/.evy-managed" ]; then
+  mkdir -p "$findable/references"
+  for file in SKILL.md references/questions.md references/moves.md references/page-rules.md references/background.md; do
+    cp "$ROOT/skills/findable/$file" "$findable/$file.evy-tmp"
+    mv "$findable/$file.evy-tmp" "$findable/$file"
+  done
+  echo "Written by EVY. Delete this file to keep your own SKILL.md here." > "$findable/.evy-managed"
+fi
 echo "EVY added to $config and its skill to $skill. Open Codex and trust EVY's hooks in /hooks."
