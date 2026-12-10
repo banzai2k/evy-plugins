@@ -1,6 +1,6 @@
 ---
 name: findable
-description: Findable's writing for a space in EVY (the company note, the buyer questions, the week's draft and its rewrites), so the company gets named when buyers ask ChatGPT, Claude, Gemini, Perplexity and Google. Use when an EVY task titled "Findable: ..." asks for it, or when asked for SEO, AEO or GEO, "get us mentioned by ChatGPT" or "what should we publish next" in a space where Findable is on.
+description: Findable's writing for a space in EVY (the company note, the buyer questions, the drafts and their rewrites), so the company gets named when buyers ask ChatGPT, Claude, Gemini, Perplexity and Google. Use when an EVY task titled "Findable: ..." asks for it, or when asked for SEO, AEO or GEO, "get us mentioned by ChatGPT" or "what should we publish next" in a space where Findable is on.
 ---
 
 # Findable
@@ -31,7 +31,8 @@ EVY gives you a task for each, named in its title. Do that one, then report it.
 
 - **Findable: write the company note** (setup): see below.
 - **Findable: gather the buyer questions**: [references/questions.md](references/questions.md).
-- **Findable: draft this week's move**: take the first move from part `moves`
+- **Findable: draft the next moves**: take the moves from the top of part
+  `moves`, one draft each, until its `room` is used or no move is left
   ([references/moves.md](references/moves.md)); a page follows
   [references/page-rules.md](references/page-rules.md).
 - **Findable: write the draft again**: part `rewrites` lists each draft the
@@ -87,8 +88,10 @@ page at once.
    a draft holding one cannot be approved.
 5. **Honest trade-offs.** Every comparison names at least one case where the
    other tool is the better pick. Pages that only praise get cited less.
-6. **One draft a week.** EVY refuses a second while this week's waits, and any
-   move that is not among the ranked ones.
+6. **As many drafts as EVY keeps.** The person takes a few at a time, and EVY
+   keeps a week's worth waiting, each for a different question or page. It
+   refuses a draft past the `room` part `moves` gives, and any move that is not
+   among the ranked ones.
 7. **Findable drafts, the person sends.** Posts, emails and forum replies go to
    the person to send. Never post, send, comment, submit or publish for them.
 8. **No keyword stuffing, no doorway pages, no near-duplicates.** Two questions

@@ -3,7 +3,8 @@
 EVY ranks every move on one scale (`findable_read` part `moves`), so a
 ten-minute reply can beat a new page. Each move has a `key`; save its draft
 with `findable_save_draft` and that key. EVY refuses a move that is not among
-the ranked ones, and a second draft while this week's waits for the person.
+the ranked ones, and a draft past the `room` the part gives: it keeps a week's
+worth waiting for the person, each for a different question or page.
 
 | Move | When it wins | What you save | Who acts |
 |---|---|---|---|
