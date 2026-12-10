@@ -17,11 +17,12 @@ You work only through EVY's findable tools, passing the space as `project_id`:
 
 | Tool | What it does |
 |---|---|
-| `findable_read` | One part of what Findable holds: `rules`, `company`, `questions`, `answers`, `moves`, `rewrites` |
+| `findable_read` | One part of what Findable holds: `rules`, `company`, `questions`, `answers`, `moves`, `rewrites`, `frame`, `pages` |
 | `findable_save_company` | The company note, with the site, the buyers and the competitors |
 | `findable_save_questions` | Buyer questions with their evidence; EVY adds demand and ranks them |
 | `findable_save_draft` | A draft for one ranked move (`move`), or a rewrite (`move_id`) |
 | `findable_save_frame` | The site frame: one page in the look of the company's site that every page draft shows in |
+| `findable_save_pages` | What you found on the pages AI quotes: their kind, what each says about the company, whether that is out of date |
 
 There is no state folder and no script: what you save is the state. Read
 `findable_read` part `rules` first in every run (part `frame` for the site frame).
@@ -34,10 +35,10 @@ EVY gives you a task for each, named in its title. Do that one, then report it.
   site frame.
 - **Findable: take the site's look**: build the site frame again (below).
 - **Findable: gather the buyer questions**: [references/questions.md](references/questions.md).
-- **Findable: draft the next moves**: take the moves from the top of part
-  `moves`, one draft each, until its `room` is used or no move is left
-  ([references/moves.md](references/moves.md)); a page follows
-  [references/page-rules.md](references/page-rules.md).
+- **Findable: draft the next moves**: first sort the pages AI quotes (below),
+  then take the moves from the top of part `moves`, one draft each, until its
+  `room` is used or no move is left ([references/moves.md](references/moves.md));
+  a page follows [references/page-rules.md](references/page-rules.md).
 - **Findable: write the draft again**: part `rewrites` lists each draft the
   person answered or asked to change, with their words. Save each with its
   `move_id`.
@@ -83,6 +84,30 @@ self-contained HTML page in its look with `findable_save_frame`:
 - Pass the page you built it from as `from`. At most 400 KB; saving again
   replaces the frame.
 
+## The pages AI quotes
+
+Most AI citations come from places the company does not own, so a mention on
+a page AI already quotes often does more than a new page. Part `pages` lists
+the pages AI quoted for the buyer questions lately, quoted most first. EVY
+reads each other site's page every week for the company's name and gives the
+kind where the site makes it certain (the company's own site, competitors,
+forums, videos, review sites, Product Hunt, LinkedIn and X, GitHub).
+
+Before drafting, open each page part `pages` has no `kind` for, and each other
+site's page not noted in the last week, and save with `findable_save_pages`:
+
+- `kind`: `blog`, `news`, `directory`, `list` and the rest of `kinds`.
+- `says`: what the page says about the company in a few words ("6th on the
+  list", "Notion named first", "out of date"); for the company's own page, who
+  it names first. Empty when it does not name the company.
+- `out_of_date`: what it says no longer matches the company note.
+- `takes_entries`: a directory that takes new listings.
+- `winnable`: 0 when a mention there is out of reach for now (a news site, an
+  editor who never adds names), up to 3 when it is easy.
+
+EVY ranks the drafts for these pages from what you save: an email to an
+author, new text for a listing, a new listing.
+
 ## The person's question
 
 A page that needs the person's own view asks one question first, in open words:
@@ -114,8 +139,9 @@ page at once.
    keeps a week's worth waiting, each for a different question or page. It
    refuses a draft past the `room` part `moves` gives, and any move that is not
    among the ranked ones.
-7. **Findable drafts, the person sends.** Posts, emails and forum replies go to
-   the person to send. Never post, send, comment, submit or publish for them.
+7. **Findable drafts, the person sends.** Posts, emails, listings and forum
+   replies go to the person to send from their own account. Never post, send,
+   comment, submit or publish for them.
 8. **No keyword stuffing, no doorway pages, no near-duplicates.** Two questions
    with the same answer share one page.
 9. Follow the person's Writing style (`get_context` names it under Brand): plain

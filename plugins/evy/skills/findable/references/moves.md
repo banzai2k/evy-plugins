@@ -13,6 +13,9 @@ worth waiting for the person, each for a different question or page.
 | **Playbook** (`page`, `page_type` playbook) | The company has a how-to it uses itself | The how-to with one worked example | You write, the person approves |
 | **Refresh** (`refresh`, `target_url` the page) | A page of the company's own is cited while the answers name others | The whole page again, the answer first | You write, the person approves |
 | **Reply** (`reply`, `platform` and `target_url` the thread) | A live thread on Reddit, LinkedIn or YouTube asks the question | A helpful reply that answers first and mentions the product only where it fits | The person posts |
+| **Email to an author** (`email`, `target_url` the page) | Someone else's list or article AI quotes leaves the company out | A short email with the one honest reason the company belongs on it: `subject`, `to`, `body`, `send_url` the contact page or a mailto: link | The person sends |
+| **New text for a listing** (`profile_text`, `target_url` the profile) | A profile of the company on a review site, listing or directory no longer matches the company note | The text to paste, each fact from the note; `send_url` where the profile is edited | The person pastes |
+| **New listing** (`new_listing`, `target_url` the directory) | A directory AI quotes takes entries and does not list the company | The entry in `entry`: name, one line, description, category, link; `send_url` the submit page | The person submits |
 
 ## Choosing
 
@@ -34,9 +37,21 @@ worth waiting for the person, each for a different question or page.
 - For a refresh, fetch the live page at `target_url` and keep what is still
   right.
 
+## Drafts for other people's pages
+
+- An email is under 120 words, from the person, with one honest reason the
+  company belongs on the page, drawn from what only it knows. No flattery, no
+  attachments, one ask.
+- New text for a listing and a new listing say only what the company note says
+  today, each fact with its source and date.
+- They are written at once: never save only a question for them.
+
 ## After the person acts
 
-The person approves, changes or skips each draft in EVY. A change or an answer
+The person approves, changes or skips each draft in EVY, and says when they
+sent an email, pasted a text, submitted a listing or posted a reply. EVY reads
+each page every week, so a page that names the company since counts by
+itself. A change or an answer
 to the draft's question comes back to you as a rewrite (`findable_read` part
 `rewrites`); a skip has EVY ask you for the next move. EVY records what each
 approved page did in the weekly check: there is no log for you to keep.
