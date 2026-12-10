@@ -23,6 +23,7 @@ You work only through EVY's findable tools, passing the space as `project_id`:
 | `findable_save_draft` | A draft for one ranked move (`move`), or a rewrite (`move_id`) |
 | `findable_save_frame` | The site frame: one page in the look of the company's site that every page draft shows in |
 | `findable_save_pages` | What you found on the pages AI quotes: their kind, what each says about the company, whether that is out of date |
+| `findable_save_sentences` | Whether each sentence the AIs use for the company is right or out of date |
 
 There is no state folder and no script: what you save is the state. Read
 `findable_read` part `rules` first in every run (part `frame` for the site frame).
@@ -35,8 +36,8 @@ EVY gives you a task for each, named in its title. Do that one, then report it.
   site frame.
 - **Findable: take the site's look**: build the site frame again (below).
 - **Findable: gather the buyer questions**: [references/questions.md](references/questions.md).
-- **Findable: draft the next moves**: first sort the pages AI quotes (below),
-  then take the moves from the top of part `moves`, one draft each, until its
+- **Findable: draft the next moves**: first sort the pages AI quotes and
+  check how each AI describes the company (both below), then take the moves from the top of part `moves`, one draft each, until its
   `room` is used or no move is left ([references/moves.md](references/moves.md));
   a page follows [references/page-rules.md](references/page-rules.md).
 - **Findable: write the draft again**: part `rewrites` lists each draft the
@@ -107,6 +108,16 @@ site's page not noted in the last week, and save with `findable_save_pages`:
 
 EVY ranks the drafts for these pages from what you save: an email to an
 author, new text for a listing, a new listing.
+
+## How each AI describes the company
+
+Each answer that names the company keeps the sentence it uses for it, and
+Visibility shows each AI's most used one on that AI's tab with "Right" or
+"Out of date". Part `answers` lists them under `sentences`, per AI. Compare
+each with the company note and save it with `findable_save_sentences`: `right`
+true when it matches what the company is and does today, false when it is out
+of date or wrong (an old name, a feature it no longer has, a price that
+changed). Pass each sentence word for word as the part gives it.
 
 ## The person's question
 

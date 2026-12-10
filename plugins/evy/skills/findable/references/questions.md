@@ -60,3 +60,9 @@ you ran in `searches`.
 EVY asks for the questions again once they are a month old. Dig deeper where
 the AI answers start naming the company: a cluster that works deserves more
 questions.
+
+## The person's own questions
+
+The person can type a question in on Buyer questions. Part `questions` marks
+it `added_by_person`: EVY always asks it, so leave it as it is, and never give
+it again with other words.
