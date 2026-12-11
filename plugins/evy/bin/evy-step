@@ -5,7 +5,8 @@
 # line goes out, with the newest thing the agent said (TO3), which evy-transcript.js picks from the transcript: the
 # agent's own words, never tool output or file contents. A checklist goes at once; step lines at most every
 # STEP_EVERY seconds, the newest one last, so the task never shows an older step than the session's. Called without
-# a tool (the end of a turn, from evy-stop), it sends what the agent said at once. Codex runs it through
+# a tool (the end of a turn, from evy-stop), it sends what the agent said at once, with the end of it as `last`, where
+# EVY reads whether the turn ended on a question for the person (WQ1). Codex runs it through
 # codex/evy-step. Runs in the background and never holds up the session, except
 # for the moment a checklist tool's line takes to word, and never in runs (the runner posts their steps). Needs
 # macOS's osascript; elsewhere it sends nothing. EVY_SHIP_WAIT=1 sends in the foreground (the tests).
@@ -22,11 +23,12 @@ reader="$(dirname "$0")/evy-step.js"
 tasks="$(evy_claimed_tasks "$session")"
 transcript="$(evy_field transcript_path)"
 
-# The newest thing the agent said, into file $1: from the transcript's last part, so a long session reads fast.
+# The newest thing the agent said, into file $1: from the transcript's last part, so a long session reads fast. With
+# --last as $2, the end of it instead (WQ1).
 said_into() {
   : > "$1"
   [ -r "$transcript" ] || return 0
-  tail -c 300000 "$transcript" | osascript -l JavaScript "$(dirname "$0")/evy-transcript.js" --said > "$1" 2>/dev/null
+  tail -c 300000 "$transcript" | osascript -l JavaScript "$(dirname "$0")/evy-transcript.js" "${2:---said}" > "$1" 2>/dev/null
 }
 
 # Sends one body, the token on curl's stdin, never on its command line where other processes could read it.
@@ -60,10 +62,11 @@ case "$tool" in
   "")
     said() {
       said_into "$dir/said.$$"
+      said_into "$dir/last.$$" --last
       printf '%s' "$EVY_INPUT" | osascript -l JavaScript "$reader" "$dir/checklist.json" "$session" "$tasks" "$dir/said.$$" \
-        > "$dir/said-body.$$" 2>/dev/null
+        "$dir/last.$$" > "$dir/said-body.$$" 2>/dev/null
       [ -s "$dir/said-body.$$" ] && send "$dir/said-body.$$"
-      rm -f "$dir/said.$$" "$dir/said-body.$$"
+      rm -f "$dir/said.$$" "$dir/last.$$" "$dir/said-body.$$"
     }
     if [ "${EVY_SHIP_WAIT:-}" = "1" ]; then
       said

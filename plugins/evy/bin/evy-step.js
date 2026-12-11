@@ -5,7 +5,8 @@
 // picks it from the transcript), which EVY keeps once as a say line. Only the line and the agent's own words go out:
 // never what a tool read, wrote or answered. The checklist is kept between calls in STATE. Runs with the JavaScript
 // every Mac has: osascript -l JavaScript evy-step.js STATE SESSION TASKS (ids, comma separated) [SAID], with the
-// hook's JSON on stdin. Prints the request body, or nothing when there is nothing to send.
+// hook's JSON on stdin. Prints the request body, or nothing when there is nothing to send. At a turn's end (no tool)
+// a fifth argument names the file with the end of what the agent said, sent as `last` (WQ1).
 ObjC.import("Foundation");
 
 const LINE_CHARS = 90;
@@ -150,7 +151,9 @@ function run(argv) {
   }
   const line = name ? stepLine(name, i) : null;
   const said = argv[3] ? readFile(argv[3]).trim() : "";
+  const last = !name && said && argv[4] ? readFile(argv[4]).trim() : "";
   if (line) body.line = line;
   if (said) body.said = said;
+  if (last && last !== said) body.last = last;
   return line || said ? JSON.stringify(body) : "";
 }

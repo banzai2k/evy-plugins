@@ -3,11 +3,13 @@
 // session it came from. Runs with the JavaScript every Mac has: osascript -l JavaScript evy-transcript.js FOLDER
 // REPO_FOLDER SESSION KIND. Prints the request body, or nothing when there is nothing to send. Reads Claude Code's
 // transcripts and Codex's rollout files. With --said in place of the folder, prints only the newest thing the agent
-// said, as plain text up to SAID_CHARS characters, for the step hook's say line (TO3).
+// said, as plain text up to SAID_CHARS characters, for the step hook's say line (TO3); with --last, the end of it, up
+// to LAST_CHARS characters, which EVY reads at a turn's end for a question to the person (WQ1).
 ObjC.import("Foundation");
 
 const MESSAGE_CHARS = 2000;
 const SAID_CHARS = 600;
+const LAST_CHARS = 3000;
 const TOTAL_CHARS = 20000;
 const NOISE = /<(system-reminder|command-[\w-]+|local-command-[\w-]+|task-notification|environment_context|user_instructions)>[\s\S]*?<\/\1>/g;
 
@@ -56,6 +58,9 @@ function run(argv) {
     if (found) lines.push(`[${found[0] || ""}] ${found[1]}: ${found[2]}`);
     if (found && found[1] === "Agent") newest = found[2];
   });
+  if (argv[0] === "--last") {
+    return newest.length > LAST_CHARS ? "…" + newest.slice(newest.length - LAST_CHARS + 1).trimStart() : newest;
+  }
   if (argv[0] === "--said") {
     return newest.length > SAID_CHARS ? newest.slice(0, SAID_CHARS - 1).trimEnd() + "…" : newest;
   }
