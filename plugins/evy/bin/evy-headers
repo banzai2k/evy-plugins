@@ -12,7 +12,14 @@ token="$(evy_token "$EVY_KIND")" || token=""
 # any part of the address that equals a secret in its environment as REDACTED, so a masked part matches anything.
 if [ -n "${CLAUDE_CODE_MCP_SERVER_URL:-}" ]; then
   base="$(evy_base)" || base=""
-  pattern="$(printf '%s' "$CLAUDE_CODE_MCP_SERVER_URL" | sed -e 's/[][?*\\]/\\&/g' -e 's/REDACTED/*/g')"
+  # Built-ins only, as in evy-lib.sh: each external program is a slow new process on a PC.
+  pattern="$CLAUDE_CODE_MCP_SERVER_URL"
+  pattern="${pattern//\\/\\\\}"
+  pattern="${pattern//\[/\\[}"
+  pattern="${pattern//\]/\\]}"
+  pattern="${pattern//\?/\\?}"
+  pattern="${pattern//\*/\\*}"
+  pattern="${pattern//REDACTED/*}"
   # shellcheck disable=SC2254
   case "$base/mcp" in $pattern) ;; *) echo '{}'; exit 0 ;; esac
 fi

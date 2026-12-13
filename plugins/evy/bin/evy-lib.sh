@@ -10,12 +10,24 @@ if [ -z "${EVY_RUNNER_ENV:-}" ] && [ ! -r "$EVY_ENV_FILE" ] && [ -r "$HOME/.evy/
 fi
 
 # The value of KEY in the env file, without surrounding quotes.
+#
+# Bash built-ins only: on a PC every grep, sed or tr is a new Git Bash process, a virus scanner looks at each, and the
+# headers helper (which Claude Code gives ten seconds) came to nearly nine seconds.
 evy_env_value() {
   [ -r "$EVY_ENV_FILE" ] || return 1
-  local line value
-  line="$(grep -E "^[[:space:]]*$1[[:space:]]*=" "$EVY_ENV_FILE" | tail -n 1)" || return 1
-  value="${line#*=}"
-  value="$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//')"
+  local line rest value="" found=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in "$1"*) ;; *) continue ;; esac
+    rest="${line#"$1"}"
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+    case "$rest" in =*) value="${rest#=}"; found=1 ;; esac
+  done < "$EVY_ENV_FILE"
+  [ -n "$found" ] || return 1
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  case "$value" in \"*|\'*) value="${value#?}" ;; esac
+  case "$value" in *\"|*\') value="${value%?}" ;; esac
   [ -n "$value" ] && printf '%s' "$value"
 }
 
@@ -31,14 +43,15 @@ evy_base() {
 # like it, else the only one.
 evy_token() {
   local kind="$1" tokens kinds name pair
+  local IFS=$' \t\n,'
   tokens="$(evy_env_value COMPASS_AGENT_TOKENS)" || tokens=""
   kinds="$(evy_env_value COMPASS_AGENT_KINDS)" || kinds=""
   name=""
-  for pair in $(printf '%s' "$kinds" | tr ',' ' '); do
+  for pair in $kinds; do
     [ "${pair#*:}" = "$kind" ] && { name="${pair%%:*}"; break; }
   done
   [ -z "$name" ] && case "$kind" in claude-code) name=claude ;; *) name="$kind" ;; esac
-  for pair in $(printf '%s' "$tokens" | tr ',' ' '); do
+  for pair in $tokens; do
     [ "${pair%%:*}" = "$name" ] && { printf '%s' "${pair#*:}"; return 0; }
   done
   case "$tokens" in
@@ -50,7 +63,7 @@ evy_token() {
 
 # The repository's main folder when $1 is a git worktree (its .git is a file naming .../.git/worktrees/<name>).
 evy_repo_folder() {
-  local dir="$1" gitdir
+  local dir="$1" gitdir parent
   while [ -n "$dir" ] && [ "$dir" != "/" ]; do
     if [ -f "$dir/.git" ]; then
       gitdir="$(sed -n 's/^gitdir:[[:space:]]*//p' "$dir/.git" | head -n 1)"
@@ -58,23 +71,39 @@ evy_repo_folder() {
       return 0
     fi
     [ -d "$dir/.git" ] && return 0
-    dir="$(dirname "$dir")"
+    # A Windows path ("C:\Users\me") has no "/", so dirname gives "." and then "." again: stop when it stops changing.
+    parent="${dir%/*}"
+    [ -z "$parent" ] && parent="/"
+    [ "$parent" = "$dir" ] && break
+    dir="$parent"
   done
 }
 
 # Whether $1 sits in a git repository.
 evy_in_git() {
-  local dir="$1"
+  local dir="$1" parent
   while [ -n "$dir" ] && [ "$dir" != "/" ]; do
     [ -e "$dir/.git" ] && return 0
-    dir="$(dirname "$dir")"
+    parent="${dir%/*}"
+    [ -z "$parent" ] && parent="/"
+    [ "$parent" = "$dir" ] && break
+    dir="$parent"
   done
   return 1
 }
 
 # $1 as a JSON string.
 evy_json() {
-  printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\000-\037')"
+  local s="$1" c
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  # Control characters (tab, newline, ...) go, as before.
+  for c in $'\001' $'\002' $'\003' $'\004' $'\005' $'\006' $'\007' $'\010' $'\011' $'\012' $'\013' $'\014' $'\015' \
+    $'\016' $'\017' $'\020' $'\021' $'\022' $'\023' $'\024' $'\025' $'\026' $'\027' $'\030' $'\031' $'\032' $'\033' \
+    $'\034' $'\035' $'\036' $'\037'; do
+    s="${s//"$c"/}"
+  done
+  printf '"%s"' "$s"
 }
 
 # One value of the JSON in $2 at key path $1 ("task.outputs.0.path"), printed raw: a string as it is, a number or
@@ -144,13 +173,30 @@ evy_session_dir() {
 # This plugin's version, from its manifest, which the hooks name to EVY (TK2).
 evy_plugin_version() {
   local manifest="$EVY_PLUGIN_ROOT/.claude-plugin/plugin.json"
-  sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" 2>/dev/null | head -n 1
+  local line rest
+  [ -r "$manifest" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      *'"version"'*:*'"'*)
+        rest="${line#*\"version\"}"
+        rest="${rest#*:}"
+        rest="${rest#*\"}"
+        printf '%s' "${rest%%\"*}"
+        return 0
+        ;;
+    esac
+  done < "$manifest"
 }
 
 # This session's id where the agent hands it to its helpers (Claude Code does), for EVY to tie tool calls to the
 # tasks the session claimed.
 evy_session_id() {
-  printf '%s' "${EVY_SESSION_ID:-${CLAUDE_CODE_SESSION_ID:-}}" | tr -cd 'A-Za-z0-9_.:-' | head -c 200
+  local id="${EVY_SESSION_ID:-${CLAUDE_CODE_SESSION_ID:-}}" kept="" i c
+  for ((i = 0; i < ${#id} && i < 200; i++)); do
+    c="${id:i:1}"
+    case "$c" in [A-Za-z0-9_.:-]) kept="$kept$c" ;; esac
+  done
+  printf '%s' "$kept"
 }
 
 # Which agent process runs this hook: the pid and start time of the nearest ancestor named claude (or codex), so a
@@ -240,7 +286,10 @@ evy_news() {
   return 0
 }
 
-EVY_PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+_evy_here="${BASH_SOURCE[0]}"
+case "$_evy_here" in */*) _evy_here="${_evy_here%/*}" ;; *) _evy_here="." ;; esac
+EVY_PLUGIN_ROOT="$(cd "$_evy_here/.." && pwd)"
+unset _evy_here
 
 # The agent kind these scripts serve: Codex's wrappers in codex/ set EVY_AGENT_KIND=codex.
 EVY_KIND="${EVY_AGENT_KIND:-claude-code}"

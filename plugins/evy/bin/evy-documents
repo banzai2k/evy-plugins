@@ -30,7 +30,7 @@ is_document() {
 
 # Whether $1 sits in a git repository that holds code: a manifest or build file at its top.
 in_code() {
-  local dir marker
+  local dir marker parent
   dir="$(dirname "$1")"
   while [ -n "$dir" ] && [ "$dir" != "/" ]; do
     if [ -e "$dir/.git" ]; then
@@ -41,7 +41,9 @@ in_code() {
       ls -d "$dir"/*.xcodeproj >/dev/null 2>&1 && return 0
       return 1
     fi
-    dir="$(dirname "$dir")"
+    parent="$(dirname "$dir")"
+    [ "$parent" = "$dir" ] && break
+    dir="$parent"
   done
   return 1
 }
