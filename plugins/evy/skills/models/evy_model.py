@@ -9,7 +9,8 @@ Needs: pip install ironcalc==0.9.1   (the version EVY's page runs)
     python3 evy_model.py check model.xlsx              inputs, key results, checks and errors; exit 1 when a check
                                                        fails or a formula gives an error
     python3 evy_model.py set model.xlsx "Visitors=50000" ["Adult ticket=€19" ...] [-o new.xlsx]
-                                                       change inputs, recompute, say what moved
+                                                       change inputs, recompute, say what moved; an input may
+                                                       be a cell that holds a typed value ("Revenue!B4=12%")
     python3 evy_model.py moved before.xlsx after.xlsx  what moved between two versions
     add --json (anywhere) for the whole answer as JSON; check and set exit 1 when a check fails or a formula
     gives an error
@@ -553,6 +554,60 @@ class Model:
             "cell": one.target.address,
         }
 
+    def set_cell(self, asked: str, value) -> dict:
+        """Types `value` into a cell named by its sheet and address ("Revenue!B4", "'P&L'!C7"), as the model page
+        does (OF7): read as Excel reads it in the cell's own format, so 15 or "15%" in a percentage cell is 15%, and
+        the cell keeps its format. A cell holding a formula is never typed over."""
+        sheet, _, at = asked.strip().rpartition("!")
+        sheet = sheet.strip()
+        if len(sheet) > 1 and sheet[0] == sheet[-1] == "'":
+            sheet = sheet[1:-1].replace("''", "'")
+        found = ADDRESS.match(at.strip())
+        on = next((name for name in self.sheets if name.lower() == sheet.lower()), None)
+        if not found or not on:
+            raise ModelError(f'"{asked}" names no cell of this model. The sheets are: {", ".join(self.sheets)}.')
+        cell = Cell(on, int(found.group(2)), column_number(found.group(1)))
+        content = self.content(cell)
+        if content.startswith("="):
+            raise ModelError(
+                f"{cell.address} holds a formula ({content}), so it cannot be typed over. Change the cells it comes from."
+            )
+        index = self.index(cell.sheet)
+        if self.engine.get_formatted_cell_value(index, cell.row, cell.column) == "" and not content:
+            kind = "empty"
+        else:
+            kind = {"Text": "text", "LogicalValue": "bool"}.get(
+                str(self.engine.get_cell_type(index, cell.row, cell.column)).split(".")[-1], "number"
+            )
+        fmt = str(self.style(cell).get("num_fmt") or "general")
+        typed = typed_input(value, fmt, kind)
+        was = self.shown_cell(cell)
+        if typed == "":
+            self.engine.clear_cell_contents(index, cell.row, cell.column)
+        else:
+            self.engine.set_user_input(index, cell.row, cell.column, typed)
+        self.engine.evaluate()
+        line = "" if cell.column == 1 else str(self.value(Cell(cell.sheet, cell.row, 1)) or "").strip()
+        return {
+            "label": f"{line} ({cell.address})" if line else cell.address,
+            "name": None,
+            "before": was,
+            "after": self.shown_cell(cell),
+            "cell": cell.address,
+        }
+
+    def shown_cell(self, cell: Cell) -> str:
+        """A cell as the model page shows it: in its own format, else as EVY writes numbers."""
+        value = self.value(cell)
+        formatted = self.formatted(cell)
+        if formatted is not None and value not in (None, ""):
+            return formatted
+        if isinstance(value, bool):
+            return "TRUE" if value else "FALSE"
+        if isinstance(value, (int, float)):
+            return number_text(value)
+        return "empty" if value in (None, "") else str(value)
+
     def xlsx(self) -> bytes:
         return bytes(self.engine.to_xlsx())
 
@@ -627,6 +682,213 @@ def scenario_pick(scenario: Scenario, value) -> int:
     raise ModelError(f"The scenario is one of {', '.join(scenario.options)}.")
 
 
+# --- Typing into a cell (OF7), as the model page reads it (services/web/src/lib/model/model.ts readTyped) ------------
+
+MONTH_WORD = re.compile(
+    r"^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$",
+    re.IGNORECASE,
+)
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+LOOKS_TYPED = re.compile(r"^[\d+\-.$€£¥(='@]|^(true|false)$", re.IGNORECASE)
+
+
+def format_kind(fmt: str) -> str:
+    """percent, date, time, text (Excel's "@") or number."""
+    f = re.sub(r"\[(h+|m+|s+)\]", r"\1", fmt.lower())
+    f = re.sub(r'"[^"]*"|\[[^\]]*\]|\\.|_.|\*.', "", f).split(";")[0]
+    if f.strip() == "@":
+        return "text"
+    if f == "general":
+        return "number"
+    if re.search(r"[dy]", f) or ("m" in f and not re.search(r"[hs]", f)):
+        return "date"
+    if re.search(r"[hs]", f):
+        return "time"
+    return "percent" if "%" in f else "number"
+
+
+def tidy(n: float):
+    n = float(f"{n:.15g}")
+    return int(n) if n == int(n) and abs(n) < 1e15 else n
+
+
+def typed_number(text: str):
+    """(number, ended in %) as a person types it: "1,234.5", "€1,200", "(1,200)", "15%"; None when it is no number."""
+    text = re.sub(r"\s", "", text.strip().replace("−", "-").replace("–", "-"))
+    negative = bool(re.match(r"^\(.*\)$", text))
+    if negative:
+        text = text[1:-1]
+    text = re.sub(r"^([-+]?)[€$£¥]", r"\1", text)
+    text = re.sub(r"[€$£¥]$", "", text)
+    percent = text.endswith("%")
+    if percent:
+        text = text[:-1]
+    if "," in text:
+        if not re.match(r"^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$", text):
+            return None
+        text = text.replace(",", "")
+    if not re.match(r"^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$", text, re.IGNORECASE):
+        return None
+    n = float(text)
+    return (-n if negative else n), percent
+
+
+def time_number(text: str):
+    found = re.match(r"^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*(am|pm)?$", text.strip(), re.IGNORECASE)
+    if not found:
+        return None
+    hours, minutes, seconds = int(found.group(1)), int(found.group(2)), float(found.group(3) or 0)
+    if found.group(4):
+        if not 1 <= hours <= 12:
+            return None
+        hours = hours % 12 + (12 if found.group(4).lower() == "pm" else 0)
+    if hours > 23 or minutes > 59 or seconds >= 60:
+        return None
+    return (hours * 3600 + minutes * 60 + seconds) / 86400
+
+
+def date_number(typed: str, fmt: str = "d/m/yyyy"):
+    """A date as Excel's day number: 2026-12-14, 14/12/2026 (month first when the format puts it first), 14 Dec 2026,
+    Dec 14, 2026, 14-Dec-26 or Dec 2026, with a time after it if any; None when it is no date."""
+    import datetime
+
+    text = re.sub(r"\s+", " ", typed.strip())
+    time = 0.0
+    clock = re.search(r"\s(\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s*[ap]m)?)$", text, re.IGNORECASE)
+    if clock:
+        t = time_number(clock.group(1))
+        if t is None:
+            return None
+        time, text = t, text[: clock.start()].strip()
+    f = re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", fmt.lower())
+    month_first = "m" in f and "d" in f and f.index("m") < f.index("d")
+    this_year = str(datetime.date.today().year)
+
+    def full(year: str) -> int:
+        n = int(year)
+        return n if len(year) == 4 else (2000 + n if n < 30 else 1900 + n)
+
+    def month(word: str):
+        return MONTHS.index(word[:3].lower()) + 1 if MONTH_WORD.match(word) else None
+
+    if m := re.match(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$", text):
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    elif m := re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$", text):
+        a, b = int(m.group(1)), int(m.group(2))
+        d, mo = (b, a) if month_first else (a, b)
+        y = full(m.group(3))
+    elif m := re.match(r"^(\d{1,2})[ -]([a-z]{3,9})\.?(?:[ ,-]+(\d{4}|\d{2}))?$", text, re.IGNORECASE):
+        d, mo, y = int(m.group(1)), month(m.group(2)), full(m.group(3) or this_year)
+    elif m := re.match(r"^([a-z]{3,9})\.? (\d{1,2})(?:,? (\d{4}|\d{2}))?$", text, re.IGNORECASE):
+        mo, d, y = month(m.group(1)), int(m.group(2)), full(m.group(3) or this_year)
+    elif m := re.match(r"^([a-z]{3,9})\.?[ -](\d{4})$", text, re.IGNORECASE):
+        mo, d, y = month(m.group(1)), 1, int(m.group(2))
+    else:
+        return None
+    if not mo or y < 1900 or y > 9999:
+        return None
+    try:
+        day = datetime.date(y, mo, d)
+    except ValueError:
+        return None
+    return tidy((day - datetime.date(1899, 12, 30)).days + time)
+
+
+def typed_input(value, fmt: str, kind: str) -> str:
+    """What a person typed into a cell, as the input the engine takes, read as Excel reads it in the cell's format.
+    `kind`: what the cell holds now (number, text, bool or empty); a number cell takes a number. "" empties it."""
+    if isinstance(value, bool):
+        value = "TRUE" if value else "FALSE"
+    text = str(value).strip()
+    if text == "":
+        return ""
+    if text.startswith("="):
+        raise ModelError("A formula cannot be typed into a cell here. Give a value.")
+    shape = format_kind(fmt)
+
+    def words(t: str) -> str:
+        return f"'{t}" if LOOKS_TYPED.match(t) else t
+
+    if shape == "text":
+        return words(text)
+    if re.match(r"^(true|false)$", text, re.IGNORECASE) and kind != "number":
+        return text.upper()
+    if shape in ("date", "time"):
+        day = date_number(text, fmt) if shape == "date" else time_number(text)
+        plain = typed_number(text)
+        if day is not None:
+            return str(day)
+        if plain and not plain[1]:
+            return str(tidy(plain[0]))
+        if kind == "number":
+            raise ModelError(
+                "The cell holds a date. Give one such as 14 Dec 2026."
+                if shape == "date"
+                else "The cell holds a time. Give one such as 14:30."
+            )
+        return words(text)
+    number = typed_number(text)
+    if number:
+        n, percent = number
+        return str(tidy(n / 100 if percent or (shape == "percent" and abs(n) >= 1) else n))
+    if kind == "number":
+        raise ModelError(f'"{value}" is no number, and the cell holds a number.')
+    if kind == "bool":
+        raise ModelError("The cell holds TRUE or FALSE. Give one of them.")
+    return words(text)
+
+
+ADDRESS = re.compile(r"^\$?([A-Z]{1,3})\$?(\d+)$", re.IGNORECASE)
+
+
+def is_cell(asked: str) -> bool:
+    """A cell named by its sheet and address ("Revenue!B4", "'Balance sheet'!C7"), never an input's name."""
+    sheet, mark, at = asked.strip().rpartition("!")
+    return bool(mark and sheet.strip() and ADDRESS.match(at.strip()))
+
+
+def result_pairs(results_before: list[dict], results_after: list[dict]) -> dict[int, int]:
+    """Each result's place in the version before, by sheet and cell, so two lines with the same name on different
+    sheets never trade values. A line whose row moved is found by its name, when its sheet has that name once."""
+    by_cell = {(r["cell"], r["label"]): at for at, r in enumerate(results_before)}
+    pairs = {}
+    for at, result in enumerate(results_after):
+        found = by_cell.get((result["cell"], result["label"]))
+        if found is not None:
+            pairs[at] = found
+
+    def once(results: list[dict], left: set[int]) -> dict[tuple[str, str], int]:
+        seen: dict[tuple[str, str], list[int]] = {}
+        for at, r in enumerate(results):
+            seen.setdefault((r["sheet"], r["label"]), []).append(at)
+        return {key: ats[0] for key, ats in seen.items() if len(ats) == 1 and ats[0] in left}
+
+    taken = set(pairs.values())
+    before_once = once(results_before, {at for at in range(len(results_before)) if at not in taken})
+    after_once = once(results_after, {at for at in range(len(results_after)) if at not in pairs})
+    for key, at in after_once.items():
+        if key in before_once:
+            pairs[at] = before_once[key]
+    return pairs
+
+
+def result_names(results: list[dict]) -> list[str]:
+    """Each result's name as shown: a name that comes again takes its sheet, "EVY keeps, Heavy (No AI plan)", and
+    its cell when that sheet has it twice too. The first, the lead sheet's, keeps the plain name."""
+    names = []
+    seen: set[str] = set()
+    for r in results:
+        name = r["label"]
+        if name in seen:
+            name = f"{r['label']} ({r['sheet']})"
+            if name in seen:
+                name = f"{r['label']} ({r['cell']})"
+        seen.add(r["label"])
+        seen.add(name)
+        names.append(name)
+    return names
+
+
 def moved(before: Model, after: Model, results_before: list[dict], results_after: list[dict]) -> dict:
     """What moved from one version to the next: how many numbers, and each key result that moved, "Operating
     profit, Year 1: 266,752 → 281,004"."""
@@ -637,29 +899,33 @@ def moved(before: Model, after: Model, results_before: list[dict], results_after
         for address, value in now.items()
         if address in was and abs(value - was[address]) > 1e-9 * max(1, abs(was[address]))
     )
-    old = {r["label"]: r for r in results_before}
+    pairs = result_pairs(results_before, results_after)
+    names_before = result_names(results_before)
+    names_after = result_names(results_after)
     lines = []
-    for result in results_after:
-        prior = old.get(result["label"])
+    for at, result in enumerate(results_after):
+        prior = results_before[pairs[at]] if at in pairs else None
         if not prior or not isinstance(prior["value"], (int, float)):
             continue
         if abs(result["value"] - prior["value"]) <= 1e-9 * max(1, abs(prior["value"])):
             continue
-        text = f"{result['label']}: {prior['shown']} → {result['shown']}"
+        text = f"{names_after[at]}: {prior['shown']} → {result['shown']}"
         if any(line["text"] == text for line in lines):
             continue
         lines.append(
             {
-                "label": result["label"],
+                "label": names_after[at],
                 "before": prior["shown"],
                 "after": result["shown"],
+                "cell": result["cell"],
                 "text": text,
             }
         )
     # Profit, cash and margins first: the lines a person and a spoken answer start with
     lines.sort(key=lambda line: (not MOVED_FIRST.match(line["label"]), not KEY_LINE.match(line["label"])))
-    added = [r["label"] for r in results_after if r["label"] not in old]
-    gone = [label for label in old if label not in {r["label"] for r in results_after}]
+    added = [names_after[at] for at in range(len(results_after)) if at not in pairs]
+    kept = set(pairs.values())
+    gone = [names_before[at] for at in range(len(results_before)) if at not in kept]
     return {
         "count": count,
         "results": lines,
@@ -716,6 +982,9 @@ def run(
         start = summary(model)
         done = []
         for asked, value in changes:
+            if is_cell(asked):
+                done.append(model.set_cell(asked, value))
+                continue
             inputs = model.inputs()
             done.append(model.set_input(inputs, model.scenario(inputs, model.scenario_cell()), asked, value))
         answer = summary(model)

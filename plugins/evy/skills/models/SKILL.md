@@ -48,6 +48,7 @@ Fix every `Problem:` line before you hand the model over: a formula error (`#NAM
 - **A new model**: list the .xlsx as an output of your report. EVY keeps it whole in Tables and opens it on its model page.
 - **A new version of a model EVY holds** (a new line, a new sheet, a fix): `read_model` with its note id gives its inputs and results and a `file_url` for the file as it is now, with any inputs the person changed on the page. Download it into your run folder, edit that file with openpyxl, check it, and save it with `save_file_version` on the same note id. Its history keeps the version before, and the upload's answer says what moved.
 - **Only inputs change** ("set visitors to 50,000", "try High"): use `set_model_input`, never a new file. EVY writes the value where the page would, recomputes and says what moved. The person can also type inputs on the model page or say them to Talk to EVY.
+- **A typed cell changes** (any workbook, with or without an Inputs sheet): `set_model_input` with `cell` ("Revenue!B4") in place of `input`; the value is read in that cell's own format, and a cell holding a formula is refused. `evy_model.py set model.xlsx "Revenue!B4=15%"` tries it locally. The person can also change any typed cell on the model page.
 
 ## Say what moved
 
