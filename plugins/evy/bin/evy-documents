@@ -5,9 +5,11 @@
 # go, so a rule in the person's CLAUDE.md to keep notes in a notes/ folder no longer keeps them out of EVY. The file
 # stays where the agent saved it. A new file comes in; an edit updates what EVY already took in and nothing else. Code
 # stays out: a file in a git repository that holds code, in a hidden folder, and an agent's working files (EVY checks
-# those again). The agent hears the link to put in its reply. Only in a session EVY knows (a linked folder, a claimed
-# task, a run); prints nothing when EVY leaves the file alone or is out of reach. Reads JSON with macOS's plutil,
-# else jq or python3 (PIC1).
+# those again). The agent hears the link to put in its reply. A PDF, Word or PowerPoint file goes up whole, up to 15 MB,
+# and EVY brings it in as a note or a deck (OF9, OF14); that can take longer than this hook may run, so it goes up in
+# the background (EVY_SHIP_WAIT=1 sends it at once, for the tests) and the agent hears no link for it. Only in a session
+# EVY knows (a linked folder, a claimed task, a run); prints nothing when EVY leaves the file alone or is out of reach.
+# Reads JSON with macOS's plutil, else jq or python3 (PIC1).
 . "$(dirname "$0")/evy-lib.sh"
 
 EVY_INPUT="$(cat)"
@@ -81,6 +83,13 @@ kind=chat
 [ "${COMPASS_RUNNER:-}" = "1" ] && kind=run
 repo="$(evy_repo_folder "$folder")"
 
+# A PDF, Word or PowerPoint file's capture: five minutes fit 15 MB on a slow line.
+send_door() {
+  printf 'header = "Authorization: Bearer %s"\n' "$token" |
+    curl -sS -K - --max-time 300 -o /dev/null "$@" "$base/runner/api/documents?plugin=$(evy_plugin_version)" 2>/dev/null
+  return 0
+}
+
 said=""
 tab="$(printf '\t')"
 while IFS="$tab" read -r made path; do
@@ -91,18 +100,25 @@ while IFS="$tab" read -r made path; do
   shown="$path"
   case "$shown" in "$HOME"/*) shown="~/${shown#"$HOME"/}" ;; esac
   size="$(wc -c < "$path" | tr -d ' ')"
-  max=0
+  max=0 door=0
   case "$(printf '%s' "$path" | tr 'A-Z' 'a-z')" in
     *.md | *.markdown | *.mdx) max=1048576 ;;
     *.csv | *.tsv | *.xlsx) max=2097152 ;;
     *.html | *.htm) max=400000 ;;
+    *.pdf | *.docx | *.pptx) max=15728640 door=1 ;;
   esac
   set -- --form-string "path=$shown" --form-string "new=$made" --form-string "kind=$kind" \
     --form-string "session=$session" --form-string "tasks=$tasks" --form-string "folder=$folder" \
     --form-string "repo_folder=$repo" --form-string "sha256=$(evy_sha256 "$path")"
+  # A PDF, Word or PowerPoint file over 15 MB goes as its path, as before: a file of its task that stays here.
+  [ "$door" = 1 ] && ! [ "$size" -le "$max" ] 2>/dev/null && max=0 door=0
   if [ "$max" -gt 0 ]; then
     [ "$size" -le "$max" ] 2>/dev/null || continue
     set -- "$@" -F "file=@\"$path\""
+  fi
+  if [ "$door" = 1 ]; then
+    if [ "${EVY_SHIP_WAIT:-}" = "1" ]; then send_door "$@"; else (send_door "$@") </dev/null >/dev/null 2>&1 & fi
+    continue
   fi
   # The token goes to curl on stdin, never on its command line where other processes could read it.
   answer="$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
