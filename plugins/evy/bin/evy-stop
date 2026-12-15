@@ -3,12 +3,21 @@
 # messages and the agent's answers, never tool output or file contents; evy-transcript.js picks them out), so EVY can
 # write what moved into the space's Updates note without the agent having to report it, and tells EVY the turn ended,
 # so To-do can say the session waits on the person. Runs in the background and never holds up the turn, never asks
-# the agent anything, and never runs in runs (they report through their task).
+# the agent anything. Runs report through their task, so none of this happens in a run.
 # The turn's text needs macOS's osascript; elsewhere only the turn's end is sent. EVY_SHIP_WAIT=1 sends in the
 # foreground (the tests).
+# In a run it does one thing (MSG1): when someone wrote on the run's task and the run has not heard it yet (a run waiting
+# on CI makes no tool calls), the turn goes on with it instead of ending, so the run reads it before it merges or ends.
 . "$(dirname "$0")/evy-lib.sh"
 
-[ "${COMPASS_RUNNER:-}" = "1" ] && exit 0
+if [ "${COMPASS_RUNNER:-}" = "1" ]; then
+  EVY_INPUT="$(cat)"
+  [ -n "$(evy_field agent_id)" ] && exit 0
+  folder="${CLAUDE_PROJECT_DIR:-$(evy_field cwd)}"
+  news="$(evy_run_news "${folder:-$PWD}")"
+  [ -n "$news" ] && printf '{"decision":"block","reason":"%s"}\n' "$(evy_json_text "$news")"
+  exit 0
+fi
 EVY_INPUT="$(cat)"
 session="$(evy_field session_id)"
 dir="$(evy_session_dir "$session")" || exit 0

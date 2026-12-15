@@ -49,6 +49,12 @@ type = \"command\"
 command = \"$ROOT/bin/evy-guard-folders\"
 timeout = 10
 
+[[hooks.PreToolUse]]
+[[hooks.PreToolUse.hooks]]
+type = \"command\"
+command = \"$ROOT/codex/evy-merge-check\"
+timeout = 10
+
 [[hooks.PostToolUse]]
 [[hooks.PostToolUse.hooks]]
 type = \"command\"

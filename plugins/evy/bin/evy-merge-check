@@ -1,0 +1,40 @@
+#!/bin/bash
+# Before a run merges a pull request or marks one ready (`gh pr merge`, `gh pr ready`), MSG1: the run may have worked
+# for an hour while the person or a helper said to hold. On 14 Dec 2026 a run marked a pull request ready that someone
+# had set back to draft, and merged it, with a helper's "stop before merging" on its task it never heard.
+# - Anything written on the run's task it has not heard yet refuses the command, with the words, so it reads them first.
+# - The first time each command comes, it is refused once with a reminder to read the pull request's draft state,
+#   comments and reviews again; the same command a second time goes through.
+# Only in runs: a session the person works in hears the news with their messages. Never refuses anything else, and
+# lets the command through when EVY is out of reach.
+. "$(dirname "$0")/evy-lib.sh"
+
+[ "${COMPASS_RUNNER:-}" = "1" ] || exit 0
+EVY_INPUT="$(cat)"
+# The command as Claude Code (a string) or Codex (a list) gives it, from `gh` to the end of its JSON string.
+command="$(printf '%s' "$EVY_INPUT" | tr -d '\n' | grep -Eo '(^|[^[:alnum:]_-])gh[[:space:]]+pr[[:space:]]+(merge|ready)([[:space:]][^"]*)?("|$)' | head -n 1)"
+[ -n "$command" ] || exit 0
+
+deny() {
+  local reason
+  reason="$(evy_json_text "$1")"
+  # As the folder guard refuses: the JSON for Claude Code, the words on stderr with exit 2 for Codex.
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"
+  printf '%s\n' "$1" >&2
+  exit 2
+}
+
+folder="${CLAUDE_PROJECT_DIR:-$(evy_field cwd)}"
+news="$(evy_run_news "${folder:-$PWD}")"
+[ -n "$news" ] && deny "Not run: something was written on your task that you had not read yet. $news"
+
+task="$(evy_run_task)" || task=any
+seen="${TMPDIR:-/tmp}/evy-runs/$task/merge-checked"
+key="$(printf '%s' "$command" | cksum | cut -d ' ' -f 1)"
+grep -qx "$key" "$seen" 2>/dev/null && exit 0
+mkdir -p "${seen%/*}" && printf '%s\n' "$key" >> "$seen"
+deny "Not run yet: before you merge or mark a pull request ready, read it again as it stands now, since someone may \
+have said to hold while you worked. Look at its draft state, comments and reviews (gh pr view <number> --json \
+isDraft,comments,reviews,latestReviews) and at your task's thread (get_task). If someone else set it back to draft or \
+asked to hold or change it, do not mark it ready or merge: make the change, or ask the person. If nothing new was said, \
+run the same command again."

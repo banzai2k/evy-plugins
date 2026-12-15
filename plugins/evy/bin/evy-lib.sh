@@ -286,6 +286,47 @@ evy_news() {
   return 0
 }
 
+# The task a run works on (MSG1): EVY_TASK_ID, which the runner sets, else the id that starts the name of the run's
+# trash folder (EVY_TRASH, ".../<task id>-<started>"), which runners from before EVY_TASK_ID set. Fails when neither.
+evy_run_task() {
+  local id="${EVY_TASK_ID:-}"
+  if [ -z "$id" ] && [ -n "${EVY_TRASH:-}" ]; then
+    id="${EVY_TRASH##*/}"
+    id="${id:0:36}"
+  fi
+  case "$id" in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*-*-*-*) [ "${#id}" = 36 ] && printf '%s' "$id" ;;
+    *) return 1 ;;
+  esac
+}
+
+# What others wrote on a run's task since the run took it (MSG1): the person's replies, helpers' posts and EVY's lines,
+# each once (EVY marks what it handed over). $1 is the run's folder. Prints nothing when nothing waits or EVY is out of
+# reach.
+evy_run_news() {
+  local folder="$1" base token task body status
+  base="$(evy_base)" || return 0
+  token="$(evy_token "$EVY_KIND")" || return 0
+  [ -n "$token" ] || return 0
+  task="$(evy_run_task)" || task=""
+  # The token goes to curl on stdin, never on its command line where other processes could read it.
+  body="$(printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -sS -K - --max-time 4 -G -w '\n%{http_code}' \
+    --data-urlencode "folder=$folder" --data-urlencode "task=$task" --data-urlencode "kind=run" \
+    "$base/runner/api/news" 2>/dev/null)" || return 0
+  status="${body##*$'\n'}"
+  [ "$status" = "200" ] && printf '%s\n' "${body%$'\n'*}"
+  return 0
+}
+
+# $1 as the inside of a JSON string for an agent's context: backslashes, quotes and tabs escaped with sed (awks differ
+# on backslashes), the lines joined with \n, other control characters dropped.
+evy_json_text() {
+  local tab
+  tab="$(printf '\t')"
+  printf '%s' "$1" | tr -d '\000-\010\013-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/$tab/\\\\t/g" |
+    awk 'NR > 1 { printf "%s", "\\n" } { printf "%s", $0 }'
+}
+
 _evy_here="${BASH_SOURCE[0]}"
 case "$_evy_here" in */*) _evy_here="${_evy_here%/*}" ;; *) _evy_here="." ;; esac
 EVY_PLUGIN_ROOT="$(cd "$_evy_here/.." && pwd)"
