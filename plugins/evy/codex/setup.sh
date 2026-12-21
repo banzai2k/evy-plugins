@@ -108,4 +108,12 @@ if [ ! -f "$findable/SKILL.md" ] || [ -f "$findable/.evy-managed" ]; then
   done
   echo "Written by EVY. Delete this file to keep your own SKILL.md here." > "$findable/.evy-managed"
 fi
+# EVY's quick-site skill (CX3): publish a new quick page or site on a temporary link the person can claim
+quick="$(dirname "$config")/skills/evy-quick-site"
+if [ ! -f "$quick/SKILL.md" ] || [ -f "$quick/.evy-managed" ]; then
+  mkdir -p "$quick"
+  cp "$ROOT/skills/quick-site/SKILL.md" "$quick/SKILL.md.evy-tmp"
+  mv "$quick/SKILL.md.evy-tmp" "$quick/SKILL.md"
+  echo "Written by EVY. Delete this file to keep your own SKILL.md here." > "$quick/.evy-managed"
+fi
 echo "EVY added to $config and its skill to $skill. Open Codex and trust EVY's hooks in /hooks."

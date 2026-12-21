@@ -1,8 +1,8 @@
 {
   "name": "evy",
   "displayName": "EVY",
-  "version": "1.28.69",
-  "description": "EVY for Claude Code: each session in a folder linked to one of your EVY spaces starts with that space's tasks, steer and progress, and the agent reports back through EVY's tools.",
+  "version": "1.28.70",
+  "description": "EVY for Claude Code: each session in a folder linked to one of your EVY spaces starts with that space's tasks, steer and progress, and the agent reports back through EVY's tools. Its tools read and save in EVY, edit notes when you ask and book social posts you marked ready; the README says what each tool can do.",
   "author": { "name": "EVY" },
   "homepage": "https://evy.so",
   "repository": "https://github.com/banzai2k/evy-plugins",

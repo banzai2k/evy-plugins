@@ -15,6 +15,40 @@ EVY's plugin connects Claude Code to EVY, the planner that holds your spaces, go
 
 EVY keeps what agents write short: a progress summary holds at most 150 words, a decision 40, and the context a session starts with fits a fixed budget, so it reads the same after a year as after a week.
 
+## What EVY's tools can do
+
+Most of EVY's tools read your workspace or add to it. A few change what is already there, a few reach other people, one spends money, and three can lead to a social post going out from your account.
+
+**Read only.** These change nothing: `get_context`, `list_spaces`, `list_tasks`, `get_task`, `knowledge_search`, `knowledge_page`, `note_threads`, `read_model`, `list_posts`, `show_schedule`, `suggestion_news`, `findable_read`, `report_rules`, `help_search` and `help_page`.
+
+**Add to your workspace.** These add something new and leave what is there as it is.
+- `save_note` saves a new note or adds text to the end of one. An addition to a note your space shares waits for your OK, unless the agent is working on a task of yours.
+- `add_task`, `add_plan` and `split_task` add tasks and plans; `record_decision`, `add_lesson` and `record_goal_reading` record a decision, a lesson for the next agent and a goal's latest count; `propose` suggests work for you to accept or decline.
+- `save_to_library` fetches a web page you asked to keep and saves it to your Library. `link_folder` adds a folder to the folders a space reads; nothing in the folder moves.
+- `bring_email_tasks` turns emails the agent found with its own Gmail access into suggestions only you see, each with a draft reply that waits for you. EVY sends no email.
+- The `findable_save_` tools save Findable's company note, buyer questions and drafts, which wait for your approval.
+- `finish_setup` saves your answers to the setup chat and makes your first space, once.
+
+**Change what is there.**
+- `edit_note` changes the words of a note when you ask, each change underlined with the agent's reason and an Undo. `suggest_edits` is its older name. In suggest mode nothing changes until you accept each suggestion.
+- `save_file_version` saves a new version of a deck, page, table or model, and `set_model_input` changes a model's inputs. Each keeps the version before in the note's history.
+- `move_notes` moves notes into another folder when you ask.
+- `claim_task` marks a task as started by the agent; if another run was on it, that run stops. `update_task` changes a task's notes, checklist, day, status or who does it. `report` saves a task's result and marks it done or blocked, `ask` puts a question to you on a task, and `hand_to_mac` moves a task from your EVY box to your Mac. None of them ticks off a task that is yours to do.
+- `comment` adds a note to a task's thread, `update_progress` rewrites the space's progress summary, and `resolve_note_thread` marks a note's comment thread as settled.
+- `change_post` changes a social post's words, checklist or files, and can take files off the post. Any change takes your Ready to post OK off, so you read the post again.
+
+**Reach other people.**
+- `comment_on_note` and `reply_in_note_thread` write in a note's comment thread. EVY tells the people the thread concerns, by email and phone notification.
+- `answer_suggestion_ask` passes your answer to a teammate who asked about a task you suggested to them, only in words you said or approved.
+- `ask_for_story` asks you for your own story on a Talk card. EVY then writes the drafts it feeds and posts or sends only the ones you approve.
+- In a space you share, its members see what the agent saves there, as they would if you saved it yourself.
+
+**Spend money.** `make_image` makes a picture with your own OpenRouter or OpenAI key, or in a space with Studio on, billed per image to the space.
+
+**Publish social posts.** `save_post` saves a post as a draft. `book_posts`, and `save_post` with a time, put ready posts into your posting schedule. At the booked time EVY posts it on LinkedIn or X from your own account, if you connected that account and chose EVY to post that channel; otherwise EVY reminds you to post it yourself. A post can be booked only once it has your Ready to post OK and its Before posting list is ticked. You give that OK in EVY, or by telling the agent that the post is ready, and EVY's tools tell the agent to book only when you say so.
+
+EVY's tools delete no notes, tasks, spaces or accounts, spend no money apart from `make_image`'s pictures and change no one's access: they invite nobody, share nothing new and leave sign-ins as they are. They send no email or messages in your name.
+
 ## Setup
 
 EVY Desktop installs and connects the plugin during setup. By hand:
