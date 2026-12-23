@@ -5,7 +5,8 @@
 # file found on this machine; EVY points the entry at its stored copy. A Markdown file the report lists goes up the
 # same way and becomes a note waiting in Review, since a note never sits in Assets (QA8), and a CSV or TSV table (or an
 # Excel sheet) goes up as a copy, so its result page shows it as a table while the file stays where it is (RA4). A
-# write-up (FR6) goes up as its text, which its result page shows in place; it becomes no note. A deck's slide pages go
+# write-up (FR6) goes up as its text, which its result page shows in place; it becomes no note, and so does a .log or
+# .txt file EVY reads as a test result or a log (HL1), of which only the end goes when it is too long. A deck's slide pages go
 # up too, and once EVY has them all the deck becomes a note in Decks (NF3), and so do a design's version pages (PHS1),
 # which EVY keeps in their entries (a big one as a file beside the task, DSN1) so every page shows them. A Word,
 # PowerPoint or PDF file goes up whole and becomes a note or a deck (OF14). A report may name its task by its handle:
@@ -85,21 +86,30 @@ tell() {
 
 # Sends file $1 (as its entry wrote it) to EVY's $2 for the task, if it is here and at most $3 bytes.
 upload() {
-  local path="$1" where="$2" max="$3" file size answer status error
+  local path="$1" where="$2" max="$3" file size answer status error name tail=""
   file="$path"
   case "$file" in "~/"*) file="$HOME/${file#\~/}" ;; esac
   if ! [ -f "$file" ] || ! [ -r "$file" ]; then
     outcome missing "$path" "no such file on $(machine)"
     return 0
   fi
+  name="${file##*/}"
   size="$(wc -c < "$file" | tr -d ' ')"
+  # A log longer than EVY shows in place goes as its end, where a run says how it went.
+  if [ "$where" = writeups ] && [ "$size" -gt "$max" ] && printf '%s' "$path" | grep -Eiq '\.(log|txt)$'; then
+    tail="$(mktemp)" || return 0
+    tail -c "$max" "$file" > "$tail"
+    file="$tail"
+    size="$max"
+  fi
   if ! [ "$size" -le "$max" ] 2>/dev/null; then
     outcome too_big "$path" "larger than the $(size_words "$max") EVY takes"
     return 0
   fi
   # A minute, and a second more for each 64 KB: a 15 MB file gets five minutes on a slow line.
-  answer="$(call --max-time $((60 + size / 65536)) -w '\n%{http_code}' --form-string "path=$path" -F "file=@\"$file\"" \
+  answer="$(call --max-time $((60 + size / 65536)) -w '\n%{http_code}' --form-string "path=$path" -F "file=@\"$file\";filename=\"$name\"" \
     "$base/runner/api/tasks/$id/$where" 2>/dev/null)"
+  [ -z "$tail" ] || rm -f "$tail"
   status="${answer##*$'\n'}"
   case "$status" in
     2??) outcome sent "$path" "" ;;
@@ -155,7 +165,7 @@ send() {
     case "$type" in
       screenshot | image) ;;
       writeup)
-        printf '%s' "$path" | grep -Eiq '\.(md|markdown|mdx|html?)$' || continue
+        printf '%s' "$path" | grep -Eiq '\.(md|markdown|mdx|html?|log|txt)$' || continue
         where=writeups max=$MAX_WRITEUP_BYTES
         ;;
       slide)
@@ -171,6 +181,10 @@ send() {
         # A Markdown file or table reported as a document is a note or a table too (RF2).
         if printf '%s' "$path" | grep -Eiq '\.(md|markdown|mdx)$'; then
           where=notes max=$MAX_NOTE_BYTES
+        elif printf '%s' "$path" | grep -Eiq '\.(log|txt)$'; then
+          # Only what EVY reads as a test result or a log; any other stays a file
+          [ "$(json "task.outputs.$((i - 1)).lifespan" "$task")" = temporary ] || continue
+          where=writeups max=$MAX_WRITEUP_BYTES
         elif printf '%s' "$path" | grep -Eiq '\.(csv|tsv|xlsx)$'; then
           where=tables max=$MAX_TABLE_BYTES
         elif printf '%s' "$path" | grep -Eiq '\.(docx|doc|rtf|odt|pages|pptx|ppt|odp|key|pdf)$'; then
