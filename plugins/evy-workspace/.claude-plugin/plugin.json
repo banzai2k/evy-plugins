@@ -1,8 +1,8 @@
 {
   "name": "evy-workspace",
   "displayName": "EVY",
-  "version": "1.0.1",
-  "description": "Get tasks done on autopilot. Keep results, notes and context in one place. Free for you, your team and any AI you connect. Its tools read and save in your EVY workspace, edit notes when you ask and book social posts you marked ready; the README says what each tool can do.",
+  "version": "1.0.2",
+  "description": "Get tasks done on autopilot. Keep results, notes and context in one place. Free for you, your team and any AI you connect. Its tools read, save and edit in your EVY workspace, notify teammates about note comments and book social posts that EVY publishes to LinkedIn or X from your account; the README says what each tool can do.",
   "author": { "name": "Helix Studio OÜ", "email": "help@evy.so", "url": "https://evy.so" },
   "homepage": "https://evy.so",
   "repository": "https://github.com/banzai2k/evy-plugins",
