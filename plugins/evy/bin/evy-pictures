@@ -17,6 +17,8 @@
 # After EVY's ask tool it does the same for the picture files the question shows by their path (PIC2): a question with
 # three screenshots on this Mac drew a blank stage on every page until EVY had them. An ask with design versions sends
 # the files its list names too, and a file listed again goes up again: EVY marks its older copy `stale` (RV25).
+# A picture goes up only when it is one, by its name and its first bytes, from the session's folder, a run's own
+# folder or a temp folder (CA18): this hook skips the permission prompt, so a list can name no other file to send.
 . "$(dirname "$0")/evy-lib.sh"
 
 EVY_INPUT="$(cat)"
@@ -85,6 +87,52 @@ tell() {
   return 0
 }
 
+# Where a picture may come from (CA18): the folder the session works in, a run's own folder and the temp folders,
+# where screenshots are saved. A report's list is text an agent wrote, so a picture from anywhere else on this machine
+# never goes up. The home folder and the top of the disk are no such folder.
+picture_roots() {
+  printf '%s\n' "$(evy_field cwd)" "${TMPDIR:-}" /tmp /private/tmp /var/folders /private/var/folders \
+    "$HOME/Library/Application Support/EVY/Runs" "$HOME/.evy/runs"
+}
+
+# Whether file $1 (as its entry wrote it) may go up as a picture: named like one, starting with a picture's bytes, a
+# file and no link, inside one of the picture roots. A file that is not here passes, so upload() names it as missing.
+picture_ok() {
+  local file="$1" dir real root top home magic inside=1
+  case "$file" in "~/"*) file="$HOME/${file#\~/}" ;; esac
+  printf '%s' "$file" | grep -Eiq '\.(png|jpe?g|gif|webp|avif)$' || return 1
+  [ -e "$file" ] || [ -L "$file" ] || return 0
+  { [ -f "$file" ] && ! [ -L "$file" ]; } || return 1
+  dir="$(cd -P -- "$(dirname -- "$file")" 2>/dev/null && pwd -P)" || return 1
+  real="$dir/${file##*/}"
+  home="$(cd -P -- "$HOME" 2>/dev/null && pwd -P)" || home="$HOME"
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    top="$(cd -P -- "$root" 2>/dev/null && pwd -P)" || continue
+    [ "$top" != / ] && [ "$top" != "$home" ] || continue
+    case "$real" in "$top"/*) inside=0 && break ;; esac
+  done <<EOF
+$(picture_roots)
+EOF
+  [ "$inside" = 0 ] || return 1
+  magic="$(head -c 12 "$file" | od -An -tx1 | tr -d ' \n')"
+  case "$magic" in
+    89504e470d0a1a0a* | ffd8ff* | 47494638*) return 0 ;;
+    52494646????????57454250*) return 0 ;;
+    ????????6674797061766966* | ????????6674797061766973*) return 0 ;;
+  esac
+  return 1
+}
+
+# Sends picture $1 to EVY's $2 for the task as upload() does, when picture_ok lets it go up.
+upload_picture() {
+  if picture_ok "$1"; then
+    upload "$1" "$2" "$MAX_BYTES"
+  else
+    outcome refused "$1" "not a picture file from this session's folders"
+  fi
+}
+
 # Sends file $1 (as its entry wrote it) to EVY's $2 for the task, if it is here and at most $3 bytes.
 upload() {
   local path="$1" where="$2" max="$3" file size answer status error name tail=""
@@ -144,7 +192,7 @@ send_mockups() {
       # One EVY has goes again only when its copy is from before this question
       [ -n "$path" ] && { [ -z "$url" ] || [ "$stale" = true ]; } || continue
       printf '%s' "$path" | grep -Eiq '\.(png|jpe?g|gif|webp|avif)$' || continue
-      upload "$path" mockups "$MAX_BYTES"
+      upload_picture "$path" mockups
     done
   done
 }
@@ -169,7 +217,10 @@ send() {
     [ -n "$path" ] && { [ "$kind" = file ] || { [ "$kind" = link ] && [ "$stale" = true ]; }; } || continue
     where=pictures max=$MAX_BYTES
     case "$type" in
-      screenshot | image) ;;
+      screenshot | image)
+        upload_picture "$path" pictures
+        continue
+        ;;
       writeup)
         printf '%s' "$path" | grep -Eiq '\.(md|markdown|mdx|html?|log|txt)$' || continue
         where=writeups max=$MAX_WRITEUP_BYTES
@@ -199,6 +250,8 @@ send() {
         else
           [ "$type" = document ] && continue
           printf '%s' "$path" | grep -Eiq '\.(png|jpe?g|gif|webp|avif)$' || continue
+          upload_picture "$path" pictures
+          continue
         fi
         ;;
       *) continue ;;
