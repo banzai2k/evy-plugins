@@ -15,7 +15,8 @@
 # file's outcome there instead (the catch-up script). Runs in the background and never holds up the turn. Reads JSON
 # with macOS's plutil, else jq or python3 (a Linux build box). EVY_SHIP_WAIT=1 sends in the foreground (the tests).
 # After EVY's ask tool it does the same for the picture files the question shows by their path (PIC2): a question with
-# three screenshots on this Mac drew a blank stage on every page until EVY had them.
+# three screenshots on this Mac drew a blank stage on every page until EVY had them. An ask with design versions sends
+# the files its list names too, and a file listed again goes up again: EVY marks its older copy `stale` (RV25).
 . "$(dirname "$0")/evy-lib.sh"
 
 EVY_INPUT="$(cat)"
@@ -124,7 +125,7 @@ upload() {
 
 # The picture files the task's open question shows by their path, and those of each question asked with it (PIC2).
 send_mockups() {
-  local task="$1" sets n count i at path url
+  local task="$1" sets n count i at path url stale
   sets="question_details"
   n="$(json task.question_details.more "$task")" || n=0
   i=0
@@ -138,8 +139,10 @@ send_mockups() {
     while [ "$i" -lt "${count:-0}" ] 2>/dev/null; do
       path="$(json "task.$at.mockups.$i.path" "$task")" || path=""
       url="$(json "task.$at.mockups.$i.url" "$task")" || url=""
+      stale="$(json "task.$at.mockups.$i.stale" "$task")" || stale=""
       i=$((i + 1))
-      [ -n "$path" ] && [ -z "$url" ] || continue
+      # One EVY has goes again only when its copy is from before this question
+      [ -n "$path" ] && { [ -z "$url" ] || [ "$stale" = true ]; } || continue
       printf '%s' "$path" | grep -Eiq '\.(png|jpe?g|gif|webp|avif)$' || continue
       upload "$path" mockups "$MAX_BYTES"
     done
@@ -147,20 +150,23 @@ send_mockups() {
 }
 
 send() {
-  local task count i kind path type where max
+  local task count i kind path type stale where max
   task="$(call --max-time 10 "$base/runner/api/tasks/$id")" || return 0
   send_mockups "$task"
-  [ "$what" = report ] || { tell; return 0; }
+  # A question's own list is its design versions; without one the task keeps the files of earlier runs
+  [ "$what" = report ] || [ "$(json tool_input.outputs "$EVY_INPUT" || printf 0)" -gt 0 ] 2>/dev/null || { tell; return 0; }
   count="$(json task.outputs "$task")" || { tell; return 0; }
   i=0
   while [ "$i" -lt "${count:-0}" ] 2>/dev/null; do
     kind="$(json "task.outputs.$i.kind" "$task")"
     path="$(json "task.outputs.$i.path" "$task")"
     type="$(json "task.outputs.$i.type" "$task")"
+    stale="$(json "task.outputs.$i.stale" "$task")" || stale=""
     i=$((i + 1))
     # Only files: pictures (a screenshot, an image, or a file named like one), Markdown notes, tables, Word,
-    # PowerPoint and PDF files, write-ups, slides and design pages.
-    [ "$kind" = file ] && [ -n "$path" ] || continue
+    # PowerPoint and PDF files, write-ups, slides and design pages. A picture EVY has points at its copy (a link),
+    # and goes again when that copy is stale.
+    [ -n "$path" ] && { [ "$kind" = file ] || { [ "$kind" = link ] && [ "$stale" = true ]; }; } || continue
     where=pictures max=$MAX_BYTES
     case "$type" in
       screenshot | image) ;;

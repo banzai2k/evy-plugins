@@ -21,9 +21,9 @@ Most of EVY's tools read your workspace or add to it. A few change what is alrea
 
 **Read only.** These change nothing: `get_context`, `list_spaces`, `list_tasks`, `get_task`, `knowledge_search`, `knowledge_page`, `note_threads`, `read_model`, `list_posts`, `show_schedule`, `suggestion_news`, `findable_read`, `report_rules`, `help_search` and `help_page`.
 
-**Add to your workspace.** These add something new and leave what is there as it is.
+**Add to your workspace.** These add something new.
 - `save_note` saves a new note or adds text to the end of one. An addition to a note your space shares waits for your OK, unless the agent is working on a task of yours.
-- `add_task`, `add_plan` and `split_task` add tasks and plans; `record_decision`, `add_lesson` and `record_goal_reading` record a decision, a lesson for the next agent and a goal's latest count; `propose` suggests work for you to accept or decline.
+- `add_task`, `add_plan` and `split_task` add tasks and plans, and an agent that runs tasks can start the ones given to it by itself; `record_decision`, `add_lesson` and `record_goal_reading` record a decision, a lesson for the next agent and a goal's latest count; `propose` suggests work for you to accept or decline.
 - `save_to_library` fetches a web page you asked to keep and saves it to your Library. `link_folder` adds a folder to the folders a space reads; nothing in the folder moves.
 - `bring_email_tasks` turns emails the agent found with its own Gmail access into suggestions only you see, each with a draft reply that waits for you. EVY sends no email.
 - The `findable_save_` tools save Findable's company note, buyer questions and drafts, which wait for your approval.
@@ -33,13 +33,14 @@ Most of EVY's tools read your workspace or add to it. A few change what is alrea
 - `edit_note` changes the words of a note when you ask, each change underlined with the agent's reason and an Undo. `suggest_edits` is its older name. In suggest mode nothing changes until you accept each suggestion.
 - `save_file_version` saves a new version of a deck, page, table or model, and `set_model_input` changes a model's inputs. Each keeps the version before in the note's history.
 - `move_notes` moves notes into another folder when you ask.
-- `claim_task` marks a task as started by the agent; if another run was on it, that run stops. `update_task` changes a task's notes, checklist, day, status or who does it. `report` saves a task's result and marks it done or blocked, `ask` puts a question to you on a task, and `hand_to_mac` moves a task from your EVY box to your Mac. None of them ticks off a task that is yours to do.
+- `claim_task` marks a task as started by the agent; if another run was on it, that run stops. `update_task` changes a task's notes, checklist, day, status or who does it. `report` saves a task's result, in place of one reported earlier, and marks it done or blocked, `ask` puts a question to you on a task, and `hand_to_mac` moves a task from your EVY box to your Mac. None of them ticks off a task that is yours to do.
 - `comment` adds a note to a task's thread, `update_progress` rewrites the space's progress summary, and `resolve_note_thread` marks a note's comment thread as settled.
-- `change_post` changes a social post's words, checklist or files, and can take files off the post. Any change takes your Ready to post OK off, so you read the post again.
+- `change_post` changes a social post's words, checklist or files, and can take files off the post. A change takes your Ready to post OK off what changed and takes a booked post out of the schedule, unless you told the agent that the changed post is ready. The same goes for a post changed with `edit_note` or `save_note`.
 
 **Reach other people.**
-- `comment_on_note` and `reply_in_note_thread` write in a note's comment thread. EVY tells the people the thread concerns, by email and phone notification.
-- `answer_suggestion_ask` passes your answer to a teammate who asked about a task you suggested to them, only in words you said or approved.
+- `comment_on_note` and `reply_in_note_thread` write in a note's comment thread, and a question left with `edit_note` opens one. EVY tells the people the thread concerns, by email and phone notification.
+- `answer_suggestion_ask` passes your answer to a teammate who asked about a task you suggested to them, and may notify their phone. The tool tells the agent to send only what you said or approved.
+- `report` can reach a teammate: when the finished task was holding up one of theirs, EVY tells them by phone notification that they can start.
 - `ask_for_story` asks you for your own story on a Talk card. EVY then writes the drafts it feeds and posts or sends only the ones you approve.
 - In a space you share, its members see what the agent saves there, as they would if you saved it yourself.
 
