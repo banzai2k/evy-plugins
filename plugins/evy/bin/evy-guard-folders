@@ -1,4 +1,13 @@
-#!/usr/bin/env python3
+#!/bin/sh
+""":"
+# Starts itself with Python. A PC seldom has one (Git for Windows brings none, and Windows' own `python3` may be only
+# a stand-in for its store): there the guard says nothing, and EVY's runner holds the file tools to the same rule.
+[ "${OS:-}" = Windows_NT ] || exec python3 "$0" "$@"
+for python in python3 python py; do
+  "$python" -c "" >/dev/null 2>&1 && exec "$python" "$0" "$@"
+done
+exit 0
+":"""
 # Refuses a write into a space folder EVY made (TU1): its read-only copy of the space's notes (SYNC1, `00 Start here.md`
 # and the numbered folders), `01 Assets`, the topic folders and anything else in it, and the `Knowledge` and `Private
 # notes` folders of an older EVY Desktop. A run keeps its working files in its run folder, outside the space folder,
@@ -119,7 +128,12 @@ def absolute(path, cwd):
         if not cwd:
             return None
         path = os.path.join(cwd, path)
-    return os.path.normpath(path)
+    return slashed(os.path.normpath(path))
+
+
+def slashed(path):
+    """A path with forward slashes, as every rule here reads it: Windows' own Python writes backslashes."""
+    return path.replace("\\", "/") if os.sep == "\\" else path
 
 
 def agent_memory(path):
@@ -133,8 +147,8 @@ def agent_memory(path):
         folder = "/".join(parts[:i]) or "/"
         if not space_folder(folder):
             continue
-        memory = os.path.realpath(os.path.join(folder, *MEMORY))
-        return os.path.realpath(path).startswith(memory + "/")
+        memory = slashed(os.path.realpath(os.path.join(folder, *MEMORY)))
+        return slashed(os.path.realpath(path)).startswith(memory + "/")
     return False
 
 

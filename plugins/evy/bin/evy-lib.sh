@@ -8,6 +8,10 @@ EVY_ENV_FILE="${EVY_RUNNER_ENV:-$HOME/Library/Application Support/EVY/Runner/.en
 if [ -z "${EVY_RUNNER_ENV:-}" ] && [ ! -r "$EVY_ENV_FILE" ] && [ -r "$HOME/.evy/runner/.env" ]; then
   EVY_ENV_FILE="$HOME/.evy/runner/.env"
 fi
+# EVY for Windows always keeps it in the person's profile, while a firm's PC may start Git Bash with ~ on another drive.
+if [ -z "${EVY_RUNNER_ENV:-}" ] && [ -n "${USERPROFILE:-}" ] && [ -r "${USERPROFILE//\\//}/.evy/runner/.env" ]; then
+  EVY_ENV_FILE="${USERPROFILE//\\//}/.evy/runner/.env"
+fi
 
 # The value of KEY in the env file, without surrounding quotes.
 #

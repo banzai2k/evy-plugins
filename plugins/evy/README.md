@@ -19,13 +19,13 @@ EVY keeps what agents write short: a progress summary holds at most 150 words, a
 
 Most of EVY's tools read your workspace or add to it. A few change what is already there, a few reach other people, one spends money, and three can lead to a social post going out from your account.
 
-**Read only.** These change nothing: `get_context`, `list_spaces`, `list_tasks`, `get_task`, `knowledge_search`, `knowledge_page`, `note_threads`, `read_model`, `list_posts`, `show_schedule`, `suggestion_news`, `findable_read`, `report_rules`, `help_search` and `help_page`.
+**Read only.** These change nothing: `get_context`, `list_spaces`, `list_tasks`, `get_task`, `knowledge_search`, `knowledge_page`, `note_threads`, `read_model`, `list_posts`, `show_schedule`, `suggestion_news`, `findable_read`, `crm_find`, `crm_record`, `outreach_find`, `report_rules`, `help_search` and `help_page`.
 
 **Add to your workspace.** These add something new.
 - `save_note` saves a new note or adds text to the end of one. An addition to a note your space shares waits for your OK, unless the agent is working on a task of yours.
 - `add_task`, `add_plan` and `split_task` add tasks and plans, and an agent that runs tasks can start the ones given to it by itself; `record_decision`, `add_lesson` and `record_goal_reading` record a decision, a lesson for the next agent and a goal's latest count; `propose` suggests work for you to accept or decline.
 - `save_to_library` fetches a web page you asked to keep and saves it to your Library. `link_folder` adds a folder to the folders a space reads; nothing in the folder moves.
-- `bring_email_tasks` turns emails the agent found with its own Gmail access into suggestions only you see, each with a draft reply that waits for you. EVY sends no email.
+- `bring_email_tasks` turns emails the agent found with its own Gmail access into suggestions only you see, each with a draft reply that waits for you. It sends no email.
 - The `findable_save_` tools save Findable's company note, buyer questions and drafts, which wait for your approval.
 - `finish_setup` saves your answers to the setup chat and makes your first space, once.
 
@@ -45,6 +45,10 @@ Most of EVY's tools read your workspace or add to it. A few change what is alrea
 - In a space you share, its members see what the agent saves there, as they would if you saved it yourself.
 
 **Spend money.** `make_image` makes a picture with your own OpenRouter or OpenAI key, or in a space with Studio on, billed per image to the space.
+
+**Keep the CRM.** `crm_save`, `crm_move`, `crm_same_person` and `crm_undo` change a space's people, companies and pipelines, where the CRM is on. Every change is kept with who made it and can be undone. An agent that works alone never writes over what you wrote; EVY suggests it to you instead. They send nothing to anyone.
+
+**Prepare Outreach.** `outreach_draft`, `outreach_campaign`, `outreach_rewrite`, `outreach_answer_draft`, `outreach_stop` and `outreach_undo` draft campaigns and replies, change words that have not gone out, and pause or stop, where Outreach is on. None of them sends, approves or launches: a message goes out only after you say yes to it in EVY. An agent that works alone may only draft.
 
 **Publish social posts.** `save_post` saves a post as a draft. `book_posts`, and `save_post` with a time, put ready posts into your posting schedule. At the booked time EVY posts it on LinkedIn or X from your own account, if you connected that account and chose EVY to post that channel; otherwise EVY reminds you to post it yourself. A post can be booked only once it has your Ready to post OK and its Before posting list is ticked. You give that OK in EVY, or by telling the agent that the post is ready, and EVY's tools tell the agent to book only when you say so.
 
